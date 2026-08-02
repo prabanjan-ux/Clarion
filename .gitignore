@@ -1,0 +1,21 @@
+# Virtual environment
+/.venv/
+
+# IDE
+/backend/.idea/
+/.idea/
+
+# Environment secrets
+/backend/.env
+.env
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Local clone working directory (ephemeral -- repos get re-cloned from GitHub as needed)
+storage/
+
+# OS cruft
+.DS_Store

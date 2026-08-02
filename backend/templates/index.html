@@ -1,0 +1,245 @@
+<!-- backend/templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ReporaAI — Chat with a Repo</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    max-width: 780px;
+    margin: 40px auto;
+    padding: 0 20px;
+    background: #0f1115;
+    color: #e6e6e6;
+  }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  p.sub { color: #9aa0a6; margin-top: 0; }
+
+  .card {
+    background: #1a1d23;
+    border: 1px solid #2a2e37;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  label { font-size: 0.85rem; color: #9aa0a6; display: block; margin-bottom: 6px; }
+
+  input[type=text] {
+    width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #2a2e37;
+    background: #0f1115;
+    color: #e6e6e6;
+    font-size: 0.95rem;
+  }
+
+  button {
+    margin-top: 10px;
+    padding: 9px 16px;
+    border: none;
+    border-radius: 6px;
+    background: #3b82f6;
+    color: white;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  button:hover { background: #2f6fd8; }
+  button:disabled { background: #3a3f4a; cursor: not-allowed; }
+
+  .status { font-size: 0.85rem; margin-top: 8px; white-space: pre-wrap; }
+  .status.ok { color: #4ade80; }
+  .status.err { color: #f87171; }
+
+  #chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-height: 480px;
+    overflow-y: auto;
+    margin-bottom: 14px;
+  }
+  .msg { padding: 10px 14px; border-radius: 8px; line-height: 1.4; }
+  .msg.user { background: #2a3550; align-self: flex-end; max-width: 80%; }
+  .msg.bot { background: #23262e; white-space: pre-wrap; }
+  .sources { margin-top: 8px; font-size: 0.8rem; color: #9aa0a6; }
+  .sources div { padding: 2px 0; }
+
+  .chat-input-row { display: flex; gap: 8px; }
+  .chat-input-row input { flex: 1; }
+  .chat-input-row button { margin-top: 0; }
+
+  #repo-badge {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #1e2a1e;
+    color: #4ade80;
+  }
+</style>
+</head>
+<body>
+
+  <h1>ReporaAI</h1>
+  <p class="sub">Clone a repo, index it, then ask it questions.</p>
+
+  <!-- Step 1: Clone -->
+  <div class="card">
+    <label for="github-url">GitHub URL</label>
+    <input type="text" id="github-url" placeholder="https://github.com/user/repo">
+    <button id="clone-btn">Clone Repository</button>
+    <div id="clone-status" class="status"></div>
+  </div>
+
+  <!-- Step 2: Index -->
+  <div class="card">
+    <label for="repo-name">Repository name (auto-filled after clone)</label>
+    <input type="text" id="repo-name" placeholder="repo">
+    <button id="index-btn">Index Repository</button>
+    <div id="index-status" class="status"></div>
+    <div id="repo-badge" style="display:none;"></div>
+  </div>
+
+  <!-- Step 3: Chat -->
+  <div class="card">
+    <div id="chat-log"></div>
+    <div class="chat-input-row">
+      <input type="text" id="question-input" placeholder="Ask a question about the repo...">
+      <button id="ask-btn">Ask</button>
+    </div>
+  </div>
+
+<script>
+  const cloneBtn   = document.getElementById('clone-btn');
+  const indexBtn   = document.getElementById('index-btn');
+  const askBtn     = document.getElementById('ask-btn');
+
+  const githubUrlInput = document.getElementById('github-url');
+  const repoNameInput  = document.getElementById('repo-name');
+  const questionInput  = document.getElementById('question-input');
+
+  const cloneStatus = document.getElementById('clone-status');
+  const indexStatus = document.getElementById('index-status');
+  const repoBadge   = document.getElementById('repo-badge');
+  const chatLog     = document.getElementById('chat-log');
+
+  function setStatus(el, message, ok) {
+    el.textContent = message;
+    el.className = 'status ' + (ok ? 'ok' : 'err');
+  }
+
+  function setBusy(btn, busy, label) {
+    btn.disabled = busy;
+    btn.textContent = busy ? 'Working...' : label;
+  }
+
+  async function postJSON(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    return { ok: res.ok, data };
+  }
+
+  cloneBtn.addEventListener('click', async () => {
+    const githubUrl = githubUrlInput.value.trim();
+    if (!githubUrl) return setStatus(cloneStatus, 'Enter a GitHub URL first.', false);
+
+    setBusy(cloneBtn, true, 'Clone Repository');
+    setStatus(cloneStatus, 'Cloning...', true);
+
+    const { ok, data } = await postJSON('/routes/repository/clone', { github_url: githubUrl });
+
+    setBusy(cloneBtn, false, 'Clone Repository');
+
+    if (ok && data.success) {
+      setStatus(cloneStatus, `Cloned '${data.repository}'.`, true);
+      repoNameInput.value = data.repository;
+    } else {
+      setStatus(cloneStatus, data.error || 'Clone failed.', false);
+    }
+  });
+
+  indexBtn.addEventListener('click', async () => {
+    const repository = repoNameInput.value.trim();
+    if (!repository) return setStatus(indexStatus, 'Enter or clone a repository first.', false);
+
+    setBusy(indexBtn, true, 'Index Repository');
+    setStatus(indexStatus, 'Indexing... this can take a while on first run (downloads models, parses files, builds embeddings).', true);
+    repoBadge.style.display = 'none';
+
+    const { ok, data } = await postJSON('/routes/repository/index', { repository });
+
+    setBusy(indexBtn, false, 'Index Repository');
+
+    if (ok && data.success) {
+      setStatus(indexStatus, `Indexed '${data.repository}'. You can chat now.`, true);
+      repoBadge.textContent = `Active: ${data.repository}`;
+      repoBadge.style.display = 'inline-block';
+    } else {
+      setStatus(indexStatus, data.error || 'Indexing failed.', false);
+    }
+  });
+
+  function appendMessage(role, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    div.textContent = text;
+    chatLog.appendChild(div);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return div;
+  }
+
+  function appendSources(container, sources) {
+    if (!sources || !sources.length) return;
+    const box = document.createElement('div');
+    box.className = 'sources';
+    sources.forEach(s => {
+      const line = document.createElement('div');
+      let loc = s.file || 'Unknown';
+      if (s.start_line != null) loc += `:${s.start_line}-${s.end_line}`;
+      line.textContent = `📄 ${loc}` + (s.symbol_name ? `  (${s.symbol_name})` : '');
+      box.appendChild(line);
+    });
+    container.appendChild(box);
+  }
+
+  async function askQuestion() {
+    const repository = repoNameInput.value.trim();
+    const question = questionInput.value.trim();
+
+    if (!repository) return alert('Index a repository first.');
+    if (!question) return;
+
+    appendMessage('user', question);
+    questionInput.value = '';
+    setBusy(askBtn, true, 'Ask');
+
+    const thinkingEl = appendMessage('bot', 'Thinking...');
+
+    const { ok, data } = await postJSON('/routes/chat', { repository, question });
+
+    setBusy(askBtn, false, 'Ask');
+
+    if (ok && data.answer) {
+      thinkingEl.textContent = data.answer;
+      appendSources(thinkingEl, data.sources);
+    } else {
+      thinkingEl.textContent = '⚠️ ' + (data.error || 'Something went wrong.');
+    }
+  }
+
+  askBtn.addEventListener('click', askQuestion);
+  questionInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') askQuestion();
+  });
+</script>
+</body>
+</html>
