@@ -1,0 +1,38 @@
+:root {
+  --font-sans: 'IBM Plex Sans', -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+
+  --color-signal: #D9A94A;
+  --color-signal-text: #161616;
+  --color-moss: #5C9A66;
+  --color-rust: #B85C56;
+}
+
+[data-theme='dark'] {
+  --color-bg: #161616;
+  --color-surface: #1E1E1E;
+  --color-surface-raised: #242424;
+  --color-text: #E4E4E1;
+  --color-text-dim: #9C9C98;
+  --color-border: #2B2B2B;
+}
+
+[data-theme='light'] {
+  --color-bg: #FAF9F6;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F2F0EA;
+  --color-text: #1C1C1A;
+  --color-text-dim: #6E6E6A;
+  --color-border: #E2E1DC;
+}
