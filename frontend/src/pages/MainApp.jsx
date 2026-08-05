@@ -7,6 +7,8 @@ import Sidebar from '../components/workspace/Sidebar.jsx'
 import TopBar from '../components/workspace/TopBar.jsx'
 import ChatWindow from '../components/shared/ChatWindow.jsx'
 
+const [sidebarOpen, setSidebarOpen] = useState(false)
+
 export default function MainApp() {
   const { token, logout } = useAuth()
   const navigate = useNavigate()
@@ -94,6 +96,8 @@ export default function MainApp() {
         onSelectRepo={handleSelectRepo}
         onSelectSession={handleSelectSession}
         onIndexed={handleIndexed}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
       />
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -101,6 +105,7 @@ export default function MainApp() {
           activeRepoName={activeRepositoryName}
           onNewSession={handleNewSession}
           onLogout={logout}
+          onToggleSidebar={() => setSidebarOpen((v) => !v)}
         />
 
         <div style={{ flex: 1, padding: 'var(--space-6)', overflow: 'hidden' }}>
