@@ -20,3 +20,7 @@ storage/
 
 # OS cruft
 .DS_Store
+
+# Build output
+frontend/dist/
+frontend/node_modules/
