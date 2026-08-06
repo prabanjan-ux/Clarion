@@ -1,7 +1,9 @@
+// src/components/shared/ChatWindow.jsx
 import { useState, useRef, useEffect } from 'react'
 import { Send } from 'lucide-react'
 import SourceCitation from './SourceCitation.jsx'
 import ThinkingIndicator from './ThinkingIndicator.jsx'
+import ReactMarkdown from 'react-markdown'
 
 /**
  * Shared chat component used by both the guest landing page and the
@@ -15,6 +17,7 @@ export default function ChatWindow({
   placeholder = 'Ask a question...',
   disabled = false,
   disabledMessage = null,
+  style = {},
 }) {
   const [messages, setMessages] = useState(initialMessages)
   const [input, setInput] = useState('')
@@ -56,7 +59,7 @@ export default function ChatWindow({
   return (
     <div
       className="card"
-      style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 420 }}
+      style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 420, ...style }}
     >
       <div style={{ flex: 1, overflowY: 'auto', paddingRight: 'var(--space-2)' }}>
         {messages.length === 0 && (
@@ -83,7 +86,7 @@ export default function ChatWindow({
           ) : (
             <div key={i} style={{ marginBottom: 'var(--space-4)' }}>
               <div>
-                {msg.answer}
+                <ReactMarkdown>{msg.answer}</ReactMarkdown>
                 {msg.sources?.map((source, idx) => (
                   <SourceCitation key={idx} index={idx + 1} source={source} />
                 ))}

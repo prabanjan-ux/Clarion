@@ -41,6 +41,7 @@ export default function DemoChat() {
           onAsk={handleAsk}
           placeholder="Ask a question about the demo repo..."
           disabled={limitReached}
+          style={{ height: 480 }}
           disabledMessage={
             <>
               You've used all 5 free questions. Create a free account to

@@ -1,5 +1,11 @@
 export function formatRelative(isoString) {
-  const date = new Date(isoString)
+  // Backend timestamps have no timezone marker and are UTC --
+  // without forcing that here, JS silently parses them as local
+  // time, creating a phantom offset equal to your timezone (this
+  // is why a message sent seconds ago showed as "5h ago" for a
+  // UTC+5:30 timezone).
+  const normalized = isoString.endsWith('Z') ? isoString : `${isoString}Z`
+  const date = new Date(normalized)
   const now = new Date()
   const diffMs = now - date
   const diffMins = Math.floor(diffMs / 60000)

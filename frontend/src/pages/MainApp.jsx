@@ -7,9 +7,8 @@ import Sidebar from '../components/workspace/Sidebar.jsx'
 import TopBar from '../components/workspace/TopBar.jsx'
 import ChatWindow from '../components/shared/ChatWindow.jsx'
 
-const [sidebarOpen, setSidebarOpen] = useState(false)
-
 export default function MainApp() {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const { token, logout } = useAuth()
   const navigate = useNavigate()
   const { sessionId } = useParams()
