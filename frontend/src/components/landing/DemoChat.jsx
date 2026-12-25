@@ -15,10 +15,14 @@ export default function DemoChat() {
   const [limitReached, setLimitReached] = useState(false)
 
   useEffect(() => {
-    getDemoRepo().then((data) => {
-      setDemoRepo(data.repository_name)
-      setAttemptsRemaining(data.attempts_remaining)
-    })
+    getDemoRepo()
+      .then((data) => {
+        setDemoRepo(data.repository_name)
+        setAttemptsRemaining(data.attempts_remaining)
+      })
+      .catch(() => {
+        setDemoRepo(null)
+      })
   }, [])
 
   async function handleAsk(question) {

@@ -83,7 +83,7 @@ def guest_chat():
             "limit_reached": True,
         }), 403
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
     if not data:
         return jsonify({"success": False, "error": "Request body is missing."}), 400

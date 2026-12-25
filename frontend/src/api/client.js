@@ -11,7 +11,15 @@ async function request(path, { method = 'GET', body, token, credentials } = {}) 
     credentials: credentials ? 'include' : 'same-origin',
   })
 
-  const data = await res.json()
+  let data
+  try {
+    data = await res.json()
+  } catch {
+    data = {
+      success: false,
+      error: res.statusText || 'The server returned an invalid response.',
+    }
+  }
 
   if (!res.ok || data.success === false) {
     const error = new Error(data.error || 'Something went wrong.')

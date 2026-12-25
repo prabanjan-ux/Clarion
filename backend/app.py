@@ -32,7 +32,10 @@ jwt = JWTManager(app)
 CORS(
     app,
     supports_credentials=True,
-    origins=["http://localhost:5173"],
+    origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
 )
 
 # Creates tables/extension if they don't exist yet. Safe to run on

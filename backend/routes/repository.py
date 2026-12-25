@@ -48,7 +48,7 @@ def _get_or_create_repository(user_id: int, name: str, source_url: str | None) -
 @jwt_required()
 def clone():
     user_id = int(get_jwt_identity())
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
     if not data:
         return jsonify({"success": False, "error": "Request body is missing."}), 400
@@ -85,7 +85,7 @@ def index():
     Body: { "repository": "GitRepo" }
     """
     user_id = int(get_jwt_identity())
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
     if not data:
         return jsonify({"success": False, "error": "Request body is missing."}), 400

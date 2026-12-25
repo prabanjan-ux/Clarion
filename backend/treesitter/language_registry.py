@@ -21,6 +21,7 @@ LANGUAGE_MAP: Final[dict[str, str]] = {
 
     # Python
     "Python": "python",
+    "Python Stub": "python",
 
     # Java
     "Java": "java",
@@ -32,7 +33,9 @@ LANGUAGE_MAP: Final[dict[str, str]] = {
 
     # C Family
     "C": "c",
+    "C Header": "c",
     "C++": "cpp",
+    "C++ Header": "cpp",
     "C#": "c_sharp",
 
     # JVM
@@ -47,21 +50,44 @@ LANGUAGE_MAP: Final[dict[str, str]] = {
     # Web
     "HTML": "html",
     "CSS": "css",
+    "SCSS": "scss",
+    "SASS": "scss",
+    "LESS": "css",
+    "Vue": "vue",
+    "Svelte": "svelte",
 
     # Backend
     "PHP": "php",
     "Ruby": "ruby",
+    "Dart": "dart",
+    "R": "r",
+    "MATLAB": "matlab",
+    "Julia": "julia",
+    "Kotlin Script": "kotlin",
+    "Lua": "lua",
+    "Perl": "perl",
+    "Haskell": "haskell",
+    "Elixir": "elixir",
+    "Erlang": "erlang",
+    "Assembly": "c",
 
     # Mobile
     "Swift": "swift",
 
     # Shell
     "Shell": "bash",
+    "Bash": "bash",
+    "Zsh": "bash",
+    "Fish": "bash",
+    "PowerShell": "powershell",
 
     # Config
     "JSON": "json",
+    "JSON with Comments": "json",
     "YAML": "yaml",
     "TOML": "toml",
+    "INI": "ini",
+    "Configuration": "ini",
 
     # Database
     "SQL": "sql",

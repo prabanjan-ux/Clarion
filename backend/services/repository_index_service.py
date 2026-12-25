@@ -45,11 +45,15 @@ class RepositoryIndexService:
         print("\nParsing repository...\n")
 
         for file_metadata in files:
+            chunks = []
             try:
                 parser = self.parser_factory.get_parser(file_metadata.language)
                 parsed_file = parser.parse(file_metadata)
                 symbols = self.extractor.extract(parsed_file)
                 chunks = self.chunk_builder.build_many(symbols)
+
+                if getattr(parsed_file.root, "has_error", False) and not chunks:
+                    chunks = self.chunk_builder.build_fallback_chunks(file_metadata)
 
                 documents = [
                     self.context_service.build_context(chunk) for chunk in chunks
@@ -68,6 +72,20 @@ class RepositoryIndexService:
             except Exception as e:
                 print(f"[✗] Failed : {file_metadata.relative_path}")
                 print(e)
+                chunks = self.chunk_builder.build_fallback_chunks(file_metadata)
+                documents = [
+                    self.context_service.build_context(chunk) for chunk in chunks
+                ]
+                all_chunks.extend(chunks)
+                all_documents.extend(documents)
+
+            if not chunks:
+                chunks = self.chunk_builder.build_fallback_chunks(file_metadata)
+                documents = [
+                    self.context_service.build_context(chunk) for chunk in chunks
+                ]
+                all_chunks.extend(chunks)
+                all_documents.extend(documents)
 
         if not all_documents:
             print("\n[!] No documents extracted. Indexing aborted.")

@@ -37,8 +37,11 @@ def _get_or_create_session(user_id: int, repository_id: int, session_id: int | N
 
     if session_id is not None:
         row = conn.execute(
-            "SELECT id FROM chat_sessions WHERE id = %s AND user_id = %s",
-            (session_id, user_id),
+            """
+            SELECT id FROM chat_sessions
+            WHERE id = %s AND user_id = %s AND repository_id = %s
+            """,
+            (session_id, user_id, repository_id),
         ).fetchone()
         if row is not None:
             conn.close()
@@ -84,7 +87,7 @@ def chat():
     }
     """
     user_id = int(get_jwt_identity())
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
     if not data:
         return jsonify({"success": False, "error": "Request body must be valid JSON."}), 400

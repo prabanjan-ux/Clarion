@@ -6,8 +6,12 @@ from models.retrieval_result import RetrievalResult
 class RerankerService:
 
     def __init__(self):
+        self.model = None
 
-        self.model = CrossEncoder("BAAI/bge-reranker-base")
+    def _get_model(self):
+        if self.model is None:
+            self.model = CrossEncoder("BAAI/bge-reranker-base")
+        return self.model
 
     def rerank(self,query:str,results:List[RetrievalResult],top_k:int = 5)->List[RetrievalResult]:
 
@@ -15,7 +19,7 @@ class RerankerService:
             return []
 
         sentence_pairs = [(query,result.document.text) for result in results]
-        scores = self.model.predict(sentence_pairs)
+        scores = self._get_model().predict(sentence_pairs)
 
         reranked_results=[]
 
