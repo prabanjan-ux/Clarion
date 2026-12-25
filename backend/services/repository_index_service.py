@@ -27,7 +27,7 @@ class RepositoryIndexService:
         self.embedding_service = EmbeddingService()
         self.faiss_service = FAISSService()
         # BM25 is no longer built/saved at index time -- it's rebuilt
-        # in-memory at query time from Postgres, see repository_qa_service.py
+        # in-memory at query time from local storage, see repository_qa_service.py
 
     def index_repository(self, repository_path: str, repository_id: int) -> None:
 
@@ -95,7 +95,7 @@ class RepositoryIndexService:
         embeddings = self.embedding_service.generate_embeddings(all_documents)
         print("Embeddings generated.")
 
-        print("\nWriting chunks + embeddings to Postgres...")
+        print("\nWriting chunks + embeddings to local storage...")
         self.faiss_service.index(repository_id, all_documents, embeddings)
         print("Done.")
 

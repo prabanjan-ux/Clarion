@@ -3,8 +3,9 @@ flask-cors==6.0.1
 Flask-JWT-Extended==4.7.1
 bcrypt==5.0.0
 python-dotenv==1.0.1
-psycopg[binary]==3.2.9
-pgvector==0.4.1
+PyMySQL==1.1.1
+cryptography>=42.0.0
+numpy>=1.26.0
 google-genai==1.43.0
 GitPython==3.1.41
 tree-sitter==0.25.2

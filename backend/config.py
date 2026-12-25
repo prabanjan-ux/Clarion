@@ -17,13 +17,17 @@ STORAGE_BASE_DIR = os.environ.get("STORAGE_BASE_DIR", "storage/repositories")
 
 CLONE_BASE_DIR = os.environ.get("CLONE_BASE_DIR", "storage/clones")
 
-# --- New: Postgres + Auth ---
+# --- Local MySQL + Auth ---
 
-DATABASE_URL = os.environ.get("DATABASE_URL")
+MYSQL_HOST = os.environ.get("MYSQL_HOST", "localhost")
+MYSQL_PORT = int(os.environ.get("MYSQL_PORT", "3306"))
+MYSQL_USER = os.environ.get("MYSQL_USER", "root")
+MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
+MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "clarion")
 
-if not DATABASE_URL:
+if not MYSQL_DATABASE:
     raise RuntimeError(
-        "DATABASE_URL is not set. Add your Neon connection string to .env."
+        "MYSQL_DATABASE is not set. Add it to your .env file."
     )
 
 JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY")

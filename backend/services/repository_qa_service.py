@@ -12,7 +12,7 @@ from services.llm_service import LLMService
 
 class RepositoryQAService:
     """
-    Orchestrates: Postgres (vector + BM25 source) -> Hybrid Retrieval
+    Orchestrates: Local storage (vector + BM25 source) -> Hybrid Retrieval
     -> Rerank -> Prompt -> Gemini -> Answer
     """
 
@@ -46,7 +46,7 @@ class RepositoryQAService:
                 f"Repository (id={repository_id}) has not been indexed yet."
             )
 
-        # 2. Build BM25 fresh, in-memory, from what's in Postgres
+        # 2. Build BM25 fresh, in-memory, from local storage
         bm25_service = BM25Service()
         bm25_service.build_from_documents(all_documents)
 
@@ -103,7 +103,7 @@ class RepositoryQAService:
 class _ScopedVectorSearch:
     """
     Thin adapter so HybridService (which expects a `.search(query_embedding, top_k)`
-    interface with no repository_id) can call the Postgres-backed FAISSService,
+    interface with no repository_id) can call the local-storage-backed FAISSService,
     which now requires repository_id on every query.
     """
 

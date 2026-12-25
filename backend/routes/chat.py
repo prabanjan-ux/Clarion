@@ -4,12 +4,14 @@ import json
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from db import get_connection
 from models.chat_session import (
+    create_session,
     get_session,
     list_sessions_for_user,
     list_conversations,
+    save_conversation,
 )
+from models.repository import get_repository_by_user_and_name
 from services.repository_qa_service import RepositoryQAService
 
 chat_bp = Blueprint("chat", __name__)
@@ -22,56 +24,13 @@ qa_service = RepositoryQAService()
 HISTORY_TURN_LIMIT = 6
 
 
-def _resolve_repository_id(user_id: int, repository_name: str) -> int | None:
-    conn = get_connection()
-    row = conn.execute(
-        "SELECT id FROM repositories WHERE user_id = %s AND name = %s",
-        (user_id, repository_name),
-    ).fetchone()
-    conn.close()
-    return row["id"] if row else None
-
-
 def _get_or_create_session(user_id: int, repository_id: int, session_id: int | None) -> int:
-    conn = get_connection()
-
     if session_id is not None:
-        row = conn.execute(
-            """
-            SELECT id FROM chat_sessions
-            WHERE id = %s AND user_id = %s AND repository_id = %s
-            """,
-            (session_id, user_id, repository_id),
-        ).fetchone()
-        if row is not None:
-            conn.close()
-            return row["id"]
+        existing = get_session(session_id, user_id)
+        if existing is not None and existing["repository_id"] == repository_id:
+            return existing["id"]
 
-    row = conn.execute(
-        """
-        INSERT INTO chat_sessions (user_id, repository_id)
-        VALUES (%s, %s)
-        RETURNING id
-        """,
-        (user_id, repository_id),
-    ).fetchone()
-    conn.commit()
-    conn.close()
-
-    return row["id"]
-
-
-def _save_conversation(session_id: int, question: str, answer: str, sources: list):
-    conn = get_connection()
-    conn.execute(
-        """
-        INSERT INTO conversations (session_id, question, answer, sources_json)
-        VALUES (%s, %s, %s, %s)
-        """,
-        (session_id, question, answer, json.dumps(sources)),
-    )
-    conn.commit()
-    conn.close()
+    return create_session(user_id, repository_id)
 
 
 @chat_bp.route("/chat", methods=["POST"])
@@ -108,13 +67,15 @@ def chat():
             "error": "Field 'question' is required and must be a string.",
         }), 400
 
-    repository_id = _resolve_repository_id(user_id, repository.strip())
+    repo_row = get_repository_by_user_and_name(user_id, repository.strip())
 
-    if repository_id is None:
+    if repo_row is None:
         return jsonify({
             "success": False,
             "error": f"Repository '{repository}' not found for this user.",
         }), 404
+
+    repository_id = repo_row["id"]
 
     try:
         # Resolve/create the session FIRST so its prior turns (if any)
@@ -134,7 +95,7 @@ def chat():
             history=history,
         )
 
-        _save_conversation(
+        save_conversation(
             resolved_session_id,
             question.strip(),
             result["answer"],
@@ -175,7 +136,7 @@ def sessions():
             {
                 "session_id": row["session_id"],
                 "title": row["title"],
-                "created_at": row["created_at"].isoformat(),
+                "created_at": row["created_at"],
                 "repository_id": row["repository_id"],
                 "repository_name": row["repository_name"],
             }
@@ -215,7 +176,7 @@ def session_history(session_id: int):
                 "question": row["question"],
                 "answer": row["answer"],
                 "sources": json.loads(row["sources_json"]) if row["sources_json"] else [],
-                "created_at": row["created_at"].isoformat(),
+                "created_at": row["created_at"],
             }
             for row in conversations
         ],

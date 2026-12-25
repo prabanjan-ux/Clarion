@@ -2,95 +2,75 @@
 """
 vector_store_service.py
 
-Stores and retrieves code chunk embeddings via Postgres + pgvector.
-Replaces the old on-disk FAISS index -- nothing to save/load, since
-Postgres persists automatically and survives redeploys.
+Stores and retrieves code chunk embeddings locally on disk under
+STORAGE_BASE_DIR/<repository_id>/ (`documents.json` + `embeddings.npy`),
+and performs cosine similarity search with NumPy.
 """
+import json
+import os
 import time
 from typing import List
 
-from db import get_connection
+import numpy as np
+
+from config import STORAGE_BASE_DIR
 from models.embedding_document import EmbeddingDocument
 from models.retrieval_result import RetrievalResult
+
+
+def _repo_dir(repository_id: int) -> str:
+    return os.path.join(STORAGE_BASE_DIR, str(repository_id))
+
+
+def _documents_path(repository_id: int) -> str:
+    return os.path.join(_repo_dir(repository_id), "documents.json")
+
+
+def _embeddings_path(repository_id: int) -> str:
+    return os.path.join(_repo_dir(repository_id), "embeddings.npy")
 
 
 class VectorStoreService:
 
     def index(
-            self,
-            repository_id: int,
-            documents: List[EmbeddingDocument],
-            embeddings: List[List[float]],
+        self,
+        repository_id: int,
+        documents: List[EmbeddingDocument],
+        embeddings: List[List[float]],
     ) -> None:
         """
-        Replaces all chunks for this repository with the new set.
-
-        Drops the HNSW index before inserting and rebuilds it after --
-        maintaining an HNSW index incrementally on every single row
-        insert is expensive on the server side (each insert updates
-        the graph structure), which is the likely reason bulk inserts
-        were slow even with executemany's built-in pipelining.
-        Bulk-inserting first, then building the index once at the
-        end, is the standard approach for loading vector data in bulk.
-
-        The embedding parameter is explicitly cast with ::vector in
-        SQL rather than relying on psycopg's register_vector() having
-        succeeded on this connection -- that registration can silently
-        fail to apply in some cases, and when it does, Postgres
-        receives a plain array instead of a vector, which either
-        errors outright or (worse) succeeds with wrong semantics.
-        Casting explicitly makes this correct regardless of adapter
-        registration state.
+        Replaces all locally stored chunks and embeddings for this repository.
         """
-        conn = get_connection()
+        repo_dir = _repo_dir(repository_id)
+        os.makedirs(repo_dir, exist_ok=True)
 
         t0 = time.time()
-        conn.execute("DELETE FROM chunks WHERE repository_id = %s", (repository_id,))
-        print(f"[timing] delete existing chunks: {time.time() - t0:.2f}s")
-
-        t0 = time.time()
-        conn.execute("DROP INDEX IF EXISTS chunks_embedding_idx;")
-        conn.commit()
-        print(f"[timing] drop HNSW index: {time.time() - t0:.2f}s")
-
-        rows = []
-        for document, embedding in zip(documents, embeddings):
+        serialized_docs = []
+        for document in documents:
             meta = document.metadata or {}
-            rows.append((
-                repository_id,
-                document.chunk_id,
-                meta.get("file_path", "Unknown"),
-                meta.get("name"),
-                meta.get("symbol_type"),
-                meta.get("start_line"),
-                meta.get("end_line"),
-                document.text,
-                embedding,
-            ))
+            serialized_docs.append({
+                "chunk_id": document.chunk_id,
+                "file": meta.get("file_path", "Unknown"),
+                "symbol_name": meta.get("name"),
+                "symbol_type": meta.get("symbol_type"),
+                "start_line": meta.get("start_line"),
+                "end_line": meta.get("end_line"),
+                "code": document.text,
+            })
 
-        t0 = time.time()
-        with conn.cursor() as cur:
-            cur.executemany(
-                """
-                INSERT INTO chunks
-                    (repository_id, chunk_id, file, symbol_name, symbol_type,
-                     start_line, end_line, code, embedding)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::vector)
-                """,
-                rows,
-            )
-        conn.commit()
-        print(f"[timing] insert {len(rows)} rows: {time.time() - t0:.2f}s")
+        docs_path = _documents_path(repository_id)
+        docs_tmp = f"{docs_path}.tmp"
+        with open(docs_tmp, "w", encoding="utf-8") as f:
+            json.dump(serialized_docs, f)
+        os.replace(docs_tmp, docs_path)
 
-        t0 = time.time()
-        conn.execute("""
-            CREATE INDEX IF NOT EXISTS chunks_embedding_idx
-                ON chunks USING hnsw (embedding vector_cosine_ops);
-        """)
-        conn.commit()
-        print(f"[timing] rebuild HNSW index: {time.time() - t0:.2f}s")
+        emb_array = np.asarray(embeddings, dtype=np.float32)
+        emb_path = _embeddings_path(repository_id)
+        emb_tmp = f"{emb_path}.tmp.npy"
+        np.save(emb_tmp, emb_array)
+        os.replace(emb_tmp, emb_path)
 
-        conn.close()
+        print(f"[timing] wrote {len(serialized_docs)} local chunks: {time.time() - t0:.2f}s")
 
     def search(
         self,
@@ -98,43 +78,52 @@ class VectorStoreService:
         query_embedding: List[float],
         top_k: int = 5,
     ) -> List[RetrievalResult]:
-        conn = get_connection()
+        if top_k <= 0 or not query_embedding:
+            return []
 
-        rows = conn.execute(
-            """
-            SELECT chunk_id, file, symbol_name, symbol_type,
-                   start_line, end_line, code,
-                   1 - (embedding <=> %s::vector) AS similarity
-            FROM chunks
-            WHERE repository_id = %s
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-            """,
-            (query_embedding, repository_id, query_embedding, top_k),
-        ).fetchall()
+        docs_path = _documents_path(repository_id)
+        emb_path = _embeddings_path(repository_id)
+        if not os.path.exists(docs_path) or not os.path.exists(emb_path):
+            return []
 
-        conn.close()
+        with open(docs_path, "r", encoding="utf-8") as f:
+            rows = json.load(f)
+        if not rows:
+            return []
 
-        return [self._row_to_result(row) for row in rows]
+        matrix = np.load(emb_path)
+        if matrix.size == 0:
+            return []
+
+        query_vec = np.asarray(query_embedding, dtype=np.float32)
+        query_norm = float(np.linalg.norm(query_vec))
+        if query_norm == 0.0:
+            return []
+        query_vec = query_vec / query_norm
+
+        norms = np.linalg.norm(matrix, axis=1)
+        safe_norms = np.where(norms == 0.0, 1.0, norms)
+        similarities = (matrix @ query_vec) / safe_norms
+
+        limit = min(top_k, len(rows))
+        top_indices = np.argsort(similarities)[::-1][:limit]
+
+        return [
+            self._row_to_result(rows[int(idx)], float(similarities[int(idx)]))
+            for idx in top_indices
+        ]
 
     def get_all_documents(self, repository_id: int) -> List[EmbeddingDocument]:
         """
-        Fetches every chunk for this repository -- used by BM25Service
-        to build its in-memory index on demand.
+        Loads every chunk for this repository from local storage -- used by
+        BM25Service to build its in-memory index on demand.
         """
-        conn = get_connection()
+        docs_path = _documents_path(repository_id)
+        if not os.path.exists(docs_path):
+            return []
 
-        rows = conn.execute(
-            """
-            SELECT chunk_id, file, symbol_name, symbol_type,
-                   start_line, end_line, code
-            FROM chunks
-            WHERE repository_id = %s
-            """,
-            (repository_id,),
-        ).fetchall()
-
-        conn.close()
+        with open(docs_path, "r", encoding="utf-8") as f:
+            rows = json.load(f)
 
         return [
             EmbeddingDocument(
@@ -152,7 +141,7 @@ class VectorStoreService:
         ]
 
     @staticmethod
-    def _row_to_result(row) -> RetrievalResult:
+    def _row_to_result(row, similarity: float) -> RetrievalResult:
         document = EmbeddingDocument(
             chunk_id=row["chunk_id"],
             text=row["code"],
@@ -166,6 +155,6 @@ class VectorStoreService:
         )
         return RetrievalResult(
             chunk_id=row["chunk_id"],
-            score=float(row["similarity"]),
+            score=similarity,
             document=document,
         )

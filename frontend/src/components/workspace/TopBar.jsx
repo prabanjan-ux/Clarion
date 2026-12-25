@@ -1,39 +1,36 @@
-import { Plus, Menu } from 'lucide-react'
+import { Menu, Plus, LogOut, GitBranch } from 'lucide-react'
 import ThemeToggle from '../shared/ThemeToggle.jsx'
 
-export default function TopBar({ activeRepoName, onNewSession, onLogout, onToggleSidebar }) {
+export default function TopBar({ activeRepoName, username, onNewSession, onLogout, onToggleSidebar }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 'var(--space-4) var(--space-6)',
-        borderBottom: '1px solid var(--color-border)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+    <header className="workspace-topbar glass">
+      <div className="topbar-context">
         <button
           onClick={onToggleSidebar}
-          className="btn btn-ghost mobile-only"
-          aria-label="Toggle sidebar"
+          className="btn btn-ghost mobile-only menu-trigger"
+          aria-label="Open workspace navigation"
+          type="button"
         >
-          <Menu size={16} />
+          <Menu size={17} />
         </button>
-        <div style={{ fontWeight: 500 }}>{activeRepoName || 'Select a repository'}</div>
+        <span className="breadcrumb-muted">Workspace</span>
+        <span className="breadcrumb-divider">/</span>
+        {activeRepoName ? (
+          <span className="topbar-repo" title={activeRepoName}><GitBranch size={15} /> {activeRepoName}</span>
+        ) : <span className="breadcrumb-current">Overview</span>}
       </div>
-
-      <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+      <div className="topbar-actions">
         {activeRepoName && (
-          <button className="btn btn-ghost" onClick={onNewSession}>
-            <Plus size={14} /> New
+          <button className="btn btn-ghost new-thread-button" onClick={onNewSession} type="button">
+            <Plus size={15} /> <span>New thread</span>
           </button>
         )}
         <ThemeToggle />
-        <button className="btn btn-ghost" onClick={onLogout}>
-          Log out
+        <span className="topbar-user" title={username}>{username?.slice(0, 1).toUpperCase() || 'U'}</span>
+        <button className="btn btn-ghost logout-button" onClick={onLogout} type="button" aria-label="Log out">
+          <LogOut size={15} /><span>Log out</span>
         </button>
       </div>
-    </div>
+    </header>
   )
 }

@@ -6,7 +6,7 @@ class LLMService:
 
     def __init__(self):
         self.client = None
-        self.model = "gemini-2.5-flash-lite"
+        self.model = "gemini-3.5-flash-lite"
 
     def generate_answer(self,prompt:str)->str:
         if self.client is None:

@@ -1,18 +1,12 @@
+import { ArrowUpRight, Braces } from 'lucide-react'
+import { Link } from 'react-router-dom'
+
 export default function Footer() {
   return (
-    <footer
-      style={{
-        padding: 'var(--space-8)',
-        borderTop: '1px solid var(--color-border)',
-        fontSize: 13,
-        color: 'var(--color-text-dim)',
-        display: 'flex',
-        justifyContent: 'space-between',
-      }}
-    >
-      <span>Built by Prabanjan R.</span>
-      <a href="https://github.com/prabanjan-ux/GitRepo" target="_blank" rel="noreferrer">
-        View on GitHub
+    <footer className="site-footer section-shell">
+      <Link to="/" className="brand-lockup"><span className="brand-mark"><Braces size={17} /></span>clarion<span className="brand-period">.</span></Link>
+      <a href="https://github.com/prabanjan-ux/Clarion" target="_blank" rel="noreferrer">
+        View on GitHub <ArrowUpRight size={14} />
       </a>
     </footer>
   )

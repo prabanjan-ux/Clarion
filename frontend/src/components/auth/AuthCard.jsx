@@ -1,17 +1,16 @@
+import { Link } from 'react-router-dom'
+import { Braces } from 'lucide-react'
+
 export default function AuthCard({ children }) {
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--space-6)',
-      }}
-    >
-      <div className="card" style={{ width: 360 }}>
+    <main className="auth-page">
+      <section className="auth-card glass">
+        <Link to="/" className="auth-brand" aria-label="Clarion home">
+          <span className="brand-mark auth-brand-mark"><Braces size={19} /></span>
+          <span>Clarion</span>
+        </Link>
         {children}
-      </div>
-    </div>
+      </section>
+    </main>
   )
 }

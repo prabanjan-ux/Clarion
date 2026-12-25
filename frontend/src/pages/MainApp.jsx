@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { CircleHelp, LoaderCircle } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { listRepos } from '../api/repository.js'
 import { listSessions, getSessionHistory, askQuestion } from '../api/chat.js'
@@ -9,69 +10,112 @@ import ChatWindow from '../components/shared/ChatWindow.jsx'
 
 export default function MainApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { token, logout } = useAuth()
+  const { token, username, logout } = useAuth()
   const navigate = useNavigate()
   const { sessionId } = useParams()
-
   const [repositories, setRepositories] = useState([])
   const [sessions, setSessions] = useState([])
   const [activeRepositoryId, setActiveRepositoryId] = useState(null)
   const [activeRepositoryName, setActiveRepositoryName] = useState(null)
   const [activeSessionId, setActiveSessionId] = useState(sessionId ? Number(sessionId) : null)
   const [initialMessages, setInitialMessages] = useState([])
+  const [workspaceLoading, setWorkspaceLoading] = useState(true)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [workspaceError, setWorkspaceError] = useState(null)
+  const [historyError, setHistoryError] = useState(null)
 
   const loadSidebarData = useCallback(async () => {
-    const [repoData, sessionData] = await Promise.all([
-      listRepos(token),
-      listSessions(token),
-    ])
-    setRepositories(repoData.repositories)
-    setSessions(sessionData.sessions)
+    setWorkspaceError(null)
+    try {
+      const [repoData, sessionData] = await Promise.all([
+        listRepos(token),
+        listSessions(token),
+      ])
+      setRepositories(repoData.repositories)
+      setSessions(sessionData.sessions)
+      return repoData.repositories
+    } catch (err) {
+      setWorkspaceError(err.message)
+      throw err
+    } finally {
+      setWorkspaceLoading(false)
+    }
   }, [token])
 
   useEffect(() => {
-    loadSidebarData()
+    loadSidebarData().catch(() => {})
   }, [loadSidebarData])
 
   useEffect(() => {
-    if (!sessionId) return
-    getSessionHistory(sessionId, token).then((data) => {
-      const session = sessions.find((s) => s.session_id === Number(sessionId))
-      if (session) {
-        setActiveRepositoryId(session.repository_id)
-        setActiveRepositoryName(session.repository_name)
-      }
-      setActiveSessionId(Number(sessionId))
-      setInitialMessages(
-        data.messages.flatMap((m) => [
-          { role: 'user', question: m.question },
-          { role: 'assistant', answer: m.answer, sources: m.sources },
-        ])
-      )
-    })
-  }, [sessionId, token, sessions])
+    if (!sessionId) {
+      setHistoryError(null)
+      setHistoryLoading(false)
+      setActiveSessionId(null)
+      return
+    }
+    if (workspaceLoading) return
+
+    let cancelled = false
+    const selectedSessionId = Number(sessionId)
+    const selectedSession = sessions.find((item) => item.session_id === selectedSessionId)
+    setHistoryLoading(true)
+    setHistoryError(null)
+
+    if (selectedSession) {
+      setActiveRepositoryId(selectedSession.repository_id)
+      setActiveRepositoryName(selectedSession.repository_name)
+    }
+
+    getSessionHistory(sessionId, token)
+      .then((data) => {
+        if (cancelled) return
+        setActiveSessionId(selectedSessionId)
+        setInitialMessages(
+          data.messages.flatMap((message) => [
+            { role: 'user', question: message.question },
+            { role: 'assistant', answer: message.answer, sources: message.sources },
+          ])
+        )
+      })
+      .catch((err) => {
+        if (!cancelled) setHistoryError(err.message)
+      })
+      .finally(() => {
+        if (!cancelled) setHistoryLoading(false)
+      })
+
+    return () => { cancelled = true }
+  }, [sessionId, token, sessions, workspaceLoading])
 
   function handleSelectRepo(repo) {
     setActiveRepositoryId(repo.repository_id)
     setActiveRepositoryName(repo.name)
     setActiveSessionId(null)
     setInitialMessages([])
+    setHistoryError(null)
+    setSidebarOpen(false)
     navigate('/app')
   }
 
   function handleSelectSession(session) {
+    setSidebarOpen(false)
     navigate(`/app/session/${session.session_id}`)
   }
 
   function handleNewSession() {
     setActiveSessionId(null)
     setInitialMessages([])
+    setHistoryError(null)
     navigate('/app')
   }
 
   async function handleIndexed(repoName) {
-    await loadSidebarData()
-    setActiveRepositoryName(repoName)
+    const updatedRepositories = await loadSidebarData()
+    const repository = updatedRepositories.find((item) => item.name === repoName)
+    if (repository) {
+      setActiveRepositoryId(repository.repository_id)
+      setActiveRepositoryName(repository.name)
+    }
   }
 
   async function handleAsk(question) {
@@ -81,46 +125,76 @@ export default function MainApp() {
     )
     if (result.session_id && result.session_id !== activeSessionId) {
       setActiveSessionId(result.session_id)
-      loadSidebarData()
+      loadSidebarData().catch(() => {})
     }
     return result
   }
 
+  const activeRepository = repositories.find((repo) => repo.repository_id === activeRepositoryId)
+
   return (
-    <div style={{ display: 'flex', height: '100vh' }}>
+    <div className="workspace-layout">
       <Sidebar
         repositories={repositories}
         sessions={sessions}
         activeRepositoryId={activeRepositoryId}
+        activeSessionId={Number(sessionId) || activeSessionId}
         onSelectRepo={handleSelectRepo}
         onSelectSession={handleSelectSession}
         onIndexed={handleIndexed}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
-
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div className="workspace-main">
         <TopBar
           activeRepoName={activeRepositoryName}
+          username={username}
           onNewSession={handleNewSession}
           onLogout={logout}
-          onToggleSidebar={() => setSidebarOpen((v) => !v)}
+          onToggleSidebar={() => setSidebarOpen((value) => !value)}
         />
 
-        <div style={{ flex: 1, padding: 'var(--space-6)', overflow: 'hidden' }}>
-          {activeRepositoryName ? (
-            <ChatWindow
-              key={activeSessionId || 'new'}
-              onAsk={handleAsk}
-              initialMessages={initialMessages}
-              placeholder={`Ask about ${activeRepositoryName}...`}
-            />
-          ) : (
-            <div style={{ color: 'var(--color-text-dim)', textAlign: 'center', marginTop: 'var(--space-12)' }}>
-              Select a repository, or clone a new one to get started.
+        <main className="workspace-content">
+          {workspaceLoading ? (
+            <div className="workspace-loading"><LoaderCircle size={20} className="spin" /> Loading your workspace…</div>
+          ) : workspaceError ? (
+            <div className="workspace-state-card glass" role="alert">
+              <CircleHelp size={25} />
+              <h1>We couldn’t load your workspace</h1>
+              <p>{workspaceError}</p>
+              <button className="btn btn-primary" onClick={() => loadSidebarData().catch(() => {})} type="button">Try again</button>
             </div>
+          ) : activeRepositoryName ? (
+            <section className="conversation-view">
+              <div className="conversation-heading">
+                <h1>{activeRepositoryName}</h1>
+              </div>
+              {historyError && <div className="inline-error history-error" role="alert">{historyError}</div>}
+              {historyLoading ? (
+                <div className="workspace-loading history-loading"><LoaderCircle size={18} className="spin" /> Reopening conversation…</div>
+              ) : activeRepository?.status !== 'indexed' ? (
+                <div className="workspace-state-card repo-not-ready glass">
+                  <h2>Index required</h2>
+                  <p>Use the repository panel to index this repository before asking questions.</p>
+                </div>
+              ) : (
+                <ChatWindow
+                  onAsk={handleAsk}
+                  initialMessages={initialMessages}
+                  placeholder={`Ask about ${activeRepositoryName}…`}
+                />
+              )}
+            </section>
+          ) : (
+            <section className="workspace-overview">
+              <div className="overview-intro">
+                <h1>No repository selected</h1>
+                <p>Add a public GitHub repository from the sidebar to start.</p>
+                {historyError && <div className="inline-error history-error" role="alert">{historyError}</div>}
+              </div>
+            </section>
           )}
-        </div>
+        </main>
       </div>
     </div>
   )

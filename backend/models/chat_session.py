@@ -2,90 +2,130 @@
 """
 chat_session.py
 
-Chat session creation and history lookup -- powers the
-"click on a repo in history, read the old conversation" flow.
+Local JSON-backed chat session and conversation history store.
 """
-from db import get_connection
+import json
+import os
+import threading
+from datetime import datetime, timezone
+
+from config import STORAGE_BASE_DIR
+from models.repository import get_repository_by_id
+
+_LOCK = threading.Lock()
+
+
+def _sessions_path() -> str:
+    return os.path.join(STORAGE_BASE_DIR, "sessions.json")
+
+
+def _conversations_path(session_id: int) -> str:
+    return os.path.join(STORAGE_BASE_DIR, "conversations", f"{session_id}.json")
+
+
+def _load_sessions_unlocked() -> dict:
+    path = _sessions_path()
+    if not os.path.exists(path):
+        return {"next_id": 1, "sessions": []}
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _write_json_atomic(path: str, payload) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+    os.replace(tmp_path, path)
 
 
 def create_session(user_id: int, repository_id: int, title: str | None = None) -> int:
-    conn = get_connection()
-
-    row = conn.execute(
-        """
-        INSERT INTO chat_sessions (user_id, repository_id, title)
-        VALUES (%s, %s, %s)
-        RETURNING id
-        """,
-        (user_id, repository_id, title),
-    ).fetchone()
-
-    conn.commit()
-    conn.close()
-
-    return row["id"]
+    with _LOCK:
+        data = _load_sessions_unlocked()
+        session_id = data["next_id"]
+        data["next_id"] = session_id + 1
+        data["sessions"].append({
+            "id": session_id,
+            "user_id": user_id,
+            "repository_id": repository_id,
+            "title": title,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+        _write_json_atomic(_sessions_path(), data)
+        return session_id
 
 
-def get_session(session_id: int, user_id: int):
+def get_session(session_id: int, user_id: int) -> dict | None:
     """
     Returns the session row only if it belongs to this user --
     prevents one user from reading another user's conversation
     by guessing a session_id.
     """
-    conn = get_connection()
-
-    row = conn.execute(
-        "SELECT * FROM chat_sessions WHERE id = %s AND user_id = %s",
-        (session_id, user_id),
-    ).fetchone()
-
-    conn.close()
-    return row
+    with _LOCK:
+        data = _load_sessions_unlocked()
+        for sess in data["sessions"]:
+            if sess["id"] == session_id and sess["user_id"] == user_id:
+                return dict(sess)
+        return None
 
 
-def list_sessions_for_user(user_id: int):
+def list_sessions_for_user(user_id: int) -> list[dict]:
     """
     Returns every session for this user, newest first, joined with
     the repository name -- this is what populates the history list.
     """
-    conn = get_connection()
+    with _LOCK:
+        data = _load_sessions_unlocked()
+        user_sessions = [
+            dict(s) for s in data["sessions"] if s["user_id"] == user_id
+        ]
 
-    rows = conn.execute(
-        """
-        SELECT
-            cs.id AS session_id,
-            cs.title,
-            cs.created_at,
-            r.id AS repository_id,
-            r.name AS repository_name
-        FROM chat_sessions cs
-        JOIN repositories r ON r.id = cs.repository_id
-        WHERE cs.user_id = %s
-        ORDER BY cs.created_at DESC
-        """,
-        (user_id,),
-    ).fetchall()
+    user_sessions.sort(key=lambda s: s["created_at"], reverse=True)
 
-    conn.close()
-    return rows
+    result = []
+    for sess in user_sessions:
+        repo = get_repository_by_id(sess["repository_id"])
+        result.append({
+            "session_id": sess["id"],
+            "title": sess["title"],
+            "created_at": sess["created_at"],
+            "repository_id": sess["repository_id"],
+            "repository_name": repo["name"] if repo else "Unknown",
+        })
+    return result
 
 
-def list_conversations(session_id: int):
+def list_conversations(session_id: int) -> list[dict]:
     """
     Returns every question/answer pair for a session, oldest first --
     what the user sees when they reopen a past conversation.
     """
-    conn = get_connection()
+    with _LOCK:
+        path = _conversations_path(session_id)
+        if not os.path.exists(path):
+            return []
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
 
-    rows = conn.execute(
-        """
-        SELECT question, answer, sources_json, created_at
-        FROM conversations
-        WHERE session_id = %s
-        ORDER BY created_at ASC
-        """,
-        (session_id,),
-    ).fetchall()
 
-    conn.close()
-    return rows
+def save_conversation(
+    session_id: int,
+    question: str,
+    answer: str,
+    sources: list,
+) -> None:
+    with _LOCK:
+        path = _conversations_path(session_id)
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                turns = json.load(f)
+        else:
+            turns = []
+
+        turns.append({
+            "question": question,
+            "answer": answer,
+            "sources_json": json.dumps(sources),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+        _write_json_atomic(path, turns)

@@ -1,41 +1,41 @@
+import { Braces, Clock3, GitFork, ScanSearch } from 'lucide-react'
+
 const FEATURES = [
   {
-    title: 'Hybrid retrieval',
-    desc: 'Dense vector search and keyword search, fused with Reciprocal Rank Fusion, so exact identifiers and paraphrased questions both find the right code.',
+    icon: Braces,
+    title: 'Code structure',
+    desc: 'Tree-sitter extracts functions, classes, and methods.',
   },
   {
-    title: 'Real AST parsing',
-    desc: 'Tree-sitter builds an actual syntax tree per language -- functions and classes are extracted structurally, not with regex.',
+    icon: ScanSearch,
+    title: 'Hybrid search',
+    desc: 'Semantic and keyword search find relevant code.',
   },
   {
+    icon: GitFork,
     title: 'Cited answers',
-    desc: 'Every claim traces back to a specific file and line range, expandable inline rather than buried in a generic source list.',
+    desc: 'Inspect the files and line ranges behind an answer.',
   },
   {
-    title: 'Persistent history',
-    desc: 'Conversations are saved per repository. Come back days later and continue exactly where you left off.',
+    icon: Clock3,
+    title: 'Saved conversations',
+    desc: 'Return to earlier questions for each repository.',
   },
 ]
 
 export default function Features() {
   return (
-    <section id="features" style={{ padding: 'var(--space-12) var(--space-8)' }}>
-      <h2 style={{ fontSize: 22, fontWeight: 500 }}>Features</h2>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 'var(--space-6)',
-          marginTop: 'var(--space-6)',
-        }}
-      >
-        {FEATURES.map((f) => (
-          <div key={f.title}>
-            <h3 style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-signal)' }}>
-              {f.title}
-            </h3>
-            <p style={{ color: 'var(--color-text-dim)', fontSize: 14 }}>{f.desc}</p>
-          </div>
+    <section id="features" className="section-shell feature-section">
+      <div className="section-heading">
+        <h2>Features</h2>
+      </div>
+      <div className="feature-grid">
+        {FEATURES.map(({ icon: Icon, title, desc }) => (
+          <article className="feature-card glass" key={title}>
+            <div className="feature-card-top"><Icon size={20} strokeWidth={1.7} /></div>
+            <h3>{title}</h3>
+            <p>{desc}</p>
+          </article>
         ))}
       </div>
     </section>

@@ -22,7 +22,7 @@ async function request(path, { method = 'GET', body, token, credentials } = {}) 
   }
 
   if (!res.ok || data.success === false) {
-    const error = new Error(data.error || 'Something went wrong.')
+    const error = new Error(data.error || data.msg || 'Something went wrong.')
     error.status = res.status
     error.payload = data
     throw error

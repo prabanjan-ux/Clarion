@@ -1,78 +1,65 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import AuthCard from '../components/auth/AuthCard.jsx'
-import BotMascot from '../components/auth/BotMascot.jsx'
 
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
-
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [passwordFocused, setPasswordFocused] = useState(false)
-  const [status, setStatus] = useState(null)
   const [error, setError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
     setError(null)
+    setSubmitting(true)
     try {
       await login(username, password)
-      setStatus('success')
-      setTimeout(() => navigate('/app'), 400)
+      navigate('/app')
     } catch (err) {
-      setStatus('error')
       setError(err.message)
-      setTimeout(() => setStatus(null), 500)
+    } finally {
+      setSubmitting(false)
     }
   }
 
   return (
     <AuthCard>
-      <BotMascot passwordFocused={passwordFocused} status={status} />
-
-      <h1 style={{ fontSize: 20, fontWeight: 500, textAlign: 'center', marginTop: 0 }}>
-        Welcome back
-      </h1>
-
-      <form onSubmit={handleSubmit}>
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
-        />
-
-        <div style={{ marginTop: 'var(--space-4)' }}>
+      <div className="auth-form-heading">
+        <h1>Log in</h1>
+      </div>
+      <form onSubmit={handleSubmit} className="auth-form">
+        <div>
+          <label htmlFor="username">Username</label>
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+          />
+        </div>
+        <div>
           <label htmlFor="password">Password</label>
           <input
             id="password"
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            onFocus={() => setPasswordFocused(true)}
-            onBlur={() => setPasswordFocused(false)}
             required
           />
         </div>
-
-        {error && (
-          <div style={{ color: 'var(--color-rust)', fontSize: 13, marginTop: 'var(--space-2)' }}>
-            {error}
-          </div>
-        )}
-
-        <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 'var(--space-6)' }}>
-          Log in
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
+          {submitting ? <><LoaderCircle size={16} className="spin" /> Signing in…</> : <>Log in <ArrowRight size={16} /></>}
         </button>
       </form>
-
-      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--color-text-dim)', marginTop: 'var(--space-4)' }}>
-        Don't have an account? <Link to="/register">Sign up</Link>
-      </p>
+      <div className="auth-switch">New to Clarion? <Link to="/register">Create an account</Link></div>
     </AuthCard>
   )
 }

@@ -38,8 +38,8 @@ CORS(
     ],
 )
 
-# Creates tables/extension if they don't exist yet. Safe to run on
-# every startup -- all statements are CREATE ... IF NOT EXISTS.
+# Creates tables if they don't exist yet. Safe to run on
+# every startup -- all statements are CREATE TABLE IF NOT EXISTS.
 init_db()
 
 app.register_blueprint(auth_bp, url_prefix="/routes/auth")

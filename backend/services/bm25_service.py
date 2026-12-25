@@ -4,7 +4,7 @@ bm25_service.py
 
 No longer persists to disk (pickle). BM25 is cheap to rebuild --
 milliseconds even for a few thousand chunks -- so it's built fresh
-in-memory from documents pulled out of Postgres each time a
+in-memory from documents loaded from local storage each time a
 repository is queried.
 """
 from typing import List

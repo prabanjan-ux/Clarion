@@ -23,7 +23,7 @@ GitHub URL
  Clone  →  Parse (tree-sitter AST)  →  Extract (functions/classes/methods)
     │
     ▼
- Chunk  →  Embed (384-dim vectors)  →  Store (Postgres + pgvector)
+ Chunk  →  Embed (384-dim vectors)  →  Store (local disk)
     │
    ... repository is now indexed ...
     │
@@ -39,7 +39,7 @@ GitHub URL
 ## Features
 
 - **Real AST parsing** — tree-sitter builds an actual syntax tree per language, so extraction is structural, not pattern-matched
-- **Hybrid retrieval** — dense vector search (pgvector) + keyword search (BM25), fused with Reciprocal Rank Fusion, so exact identifiers and paraphrased questions both find the right code
+- **Hybrid retrieval** — dense vector search (NumPy cosine similarity over locally stored embeddings) + keyword search (BM25), fused with Reciprocal Rank Fusion, so exact identifiers and paraphrased questions both find the right code
 - **Cross-encoder reranking** — narrows retrieved candidates down to the most precise matches before they reach the model
 - **Cited answers** — every claim traces to a specific file and line range, shown as inline footnote markers, expandable in place
 - **Persistent conversation history** — sessions are saved per repository; come back days later and continue where you left off, with the model remembering prior turns
@@ -52,12 +52,12 @@ GitHub URL
 ## Tech stack
 
 **Backend**
-- Flask · Postgres (via [Neon](https://neon.tech)) + `pgvector` · `tree-sitter` · `sentence-transformers` (`bge-small-en-v1.5` embeddings, `bge-reranker-base` reranking) · `rank_bm25` · Google Gemini (`gemini-2.5-flash-lite`) · `flask-jwt-extended` · `bcrypt`
+- Flask · Local MySQL (`PyMySQL` for auth) · Local file storage + NumPy cosine similarity (repos, chunks, sessions) · `tree-sitter` · `sentence-transformers` (`bge-small-en-v1.5` embeddings, `bge-reranker-base` reranking) · `rank_bm25` · Google Gemini (`gemini-2.5-flash-lite`) · `flask-jwt-extended` · `bcrypt`
 
 **Frontend**
 - React (Vite) · React Router · `lucide-react` · plain CSS with custom properties (no framework) — [IBM Plex Sans / IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Sans) typography
 
-**Why Postgres + pgvector instead of FAISS?** FAISS's on-disk index would get wiped on every redeploy on free hosting platforms (ephemeral disk). Moving vector storage into Postgres means it persists independently of the app container — no separate vector database service to run or pay for.
+**Why local MySQL + local storage?** User accounts (register/login) live in local MySQL, while cloned repositories, AST chunks, NumPy embeddings, and chat sessions are stored locally under `storage/` with zero external vector database services required.
 
 ---
 
@@ -68,7 +68,7 @@ Clarion/
 ├── backend/
 │   ├── app.py                    # Flask entry point
 │   ├── config.py                 # env var loading/validation
-│   ├── db.py                     # Postgres connection + schema init
+│   ├── db.py                     # MySQL connection + users table init
 │   ├── routes/                   # auth, repository, chat, guest blueprints
 │   ├── models/                   # user, chat_session, and pipeline dataclasses
 │   ├── parsers/ treesitter/      # tree-sitter parsing + language config
@@ -93,7 +93,7 @@ Clarion/
 ### Prerequisites
 - Python 3.11+
 - Node.js 18+
-- A [Neon](https://neon.tech) Postgres database (free tier works) with the `pgvector` extension available
+- A local MySQL server with a database created (e.g. `clarion`) for user authentication
 - A [Gemini API key](https://ai.google.dev/)
 
 ### Backend
@@ -112,14 +112,18 @@ python app.py
 `.env` requires:
 ```
 GEMINI_API_KEY=
-DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
+MYSQL_HOST=localhost
+MYSQL_PORT=3306
+MYSQL_USER=root
+MYSQL_PASSWORD=your_mysql_password
+MYSQL_DATABASE=clarion
 JWT_SECRET_KEY=
 JWT_ACCESS_TOKEN_EXPIRES_DAYS=7
 GUEST_QUESTION_LIMIT=5
 CLONE_BASE_DIR=storage/clones
 ```
 
-Tables and the `vector` extension are created automatically on first run — no manual migration step.
+Tables are created automatically on first run — no manual migration step.
 
 ### Frontend
 

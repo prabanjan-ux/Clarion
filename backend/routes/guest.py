@@ -13,7 +13,7 @@ state; forging it would require the server's secret key.
 from flask import Blueprint, request, jsonify, session
 
 from config import GUEST_QUESTION_LIMIT
-from db import get_connection
+from models.repository import get_public_repository
 from services.repository_qa_service import RepositoryQAService
 
 guest_bp = Blueprint("guest", __name__)
@@ -26,14 +26,7 @@ def _get_public_repository():
     Returns the single seeded public demo repository row, or None if
     it hasn't been seeded yet.
     """
-    conn = get_connection()
-
-    row = conn.execute(
-        "SELECT id, name FROM repositories WHERE is_public = TRUE LIMIT 1"
-    ).fetchone()
-
-    conn.close()
-    return row
+    return get_public_repository()
 
 
 @guest_bp.route("/demo-repo", methods=["GET"])

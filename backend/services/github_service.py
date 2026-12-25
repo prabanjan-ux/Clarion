@@ -2,7 +2,9 @@
 import os
 import re
 import shutil
+import stat
 import subprocess
+import sys
 from typing import Tuple
 
 from config import CLONE_BASE_DIR
@@ -27,6 +29,22 @@ def _extract_repo_name(github_url: str) -> str:
     return name
 
 
+def _handle_remove_readonly(func, path, exc_info):
+    """
+    Git marks pack/index files inside .git/objects/pack/ as read-only,
+    which causes shutil.rmtree() to raise WinError 5 on Windows.
+    """
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+def _rmtree(path: str) -> None:
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_handle_remove_readonly)
+    else:
+        shutil.rmtree(path, onerror=_handle_remove_readonly)
+
+
 def clone_repository(github_url: str) -> Tuple[bool, str]:
     """
     Clones a public GitHub repository into CLONE_BASE_DIR.
@@ -48,7 +66,7 @@ def clone_repository(github_url: str) -> Tuple[bool, str]:
     # If it's already been cloned, remove the stale copy and re-clone fresh.
     if os.path.exists(destination_path):
         try:
-            shutil.rmtree(destination_path)
+            _rmtree(destination_path)
         except OSError as e:
             return False, f"Failed to remove existing clone: {e}"
 

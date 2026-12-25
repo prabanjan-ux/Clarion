@@ -1,33 +1,25 @@
 import { Link } from 'react-router-dom'
+import { ArrowUpRight, Braces } from 'lucide-react'
 import ThemeToggle from '../shared/ThemeToggle.jsx'
 
 export default function Header() {
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 'var(--space-4) var(--space-8)',
-        borderBottom: '1px solid var(--color-border)',
-        background: 'var(--color-bg)',
-        zIndex: 10,
-      }}
-    >
-      <div style={{ fontWeight: 500, fontSize: 16 }}>Clarion</div>
-
-      <nav style={{ display: 'flex', gap: 'var(--space-6)', fontSize: 14 }}>
+    <header className="site-header glass">
+      <Link to="/" className="brand-lockup" aria-label="Clarion home">
+        <span className="brand-mark"><Braces size={19} strokeWidth={2.2} /></span>
+        <span>clarion<span className="brand-period">.</span></span>
+      </Link>
+      <nav className="site-nav" aria-label="Main navigation">
         <a href="#features">Features</a>
         <a href="#how-it-works">How it works</a>
-        <a href="#try-it">Try it</a>
+        <a href="#try-it">Demo</a>
       </nav>
-
-      <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+      <div className="header-actions">
         <ThemeToggle />
-        <Link to="/login" className="btn btn-ghost">Log in</Link>
-        <Link to="/register" className="btn btn-primary">Sign up</Link>
+        <Link to="/login" className="btn btn-ghost header-login">Log in</Link>
+        <Link to="/register" className="btn btn-primary header-signup">
+          Create account <ArrowUpRight size={15} />
+        </Link>
       </div>
     </header>
   )

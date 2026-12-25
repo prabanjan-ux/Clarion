@@ -5,43 +5,17 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from config import CLONE_BASE_DIR
-from db import get_connection
+from models.repository import (
+    get_or_create_repository,
+    mark_repository_indexed,
+    list_repositories_for_user,
+)
 from services.github_service import clone_repository
 from services.repository_index_service import RepositoryIndexService
 
 repository_bp = Blueprint("repository", __name__)
 
 index_service = RepositoryIndexService()
-
-
-def _get_or_create_repository(user_id: int, name: str, source_url: str | None) -> int:
-    """
-    Upserts a row in `repositories` scoped to this user, returns its id.
-    """
-    conn = get_connection()
-
-    row = conn.execute(
-        "SELECT id FROM repositories WHERE user_id = %s AND name = %s",
-        (user_id, name),
-    ).fetchone()
-
-    if row is not None:
-        conn.close()
-        return row["id"]
-
-    row = conn.execute(
-        """
-        INSERT INTO repositories (user_id, name, source_url)
-        VALUES (%s, %s, %s)
-        RETURNING id
-        """,
-        (user_id, name, source_url),
-    ).fetchone()
-
-    conn.commit()
-    conn.close()
-
-    return row["id"]
 
 
 @repository_bp.route("/clone", methods=["POST"])
@@ -67,7 +41,7 @@ def clone():
         return jsonify({"success": False, "error": result}), 500
 
     repository_name = result
-    repository_id = _get_or_create_repository(user_id, repository_name, github_url)
+    repository_id = get_or_create_repository(user_id, repository_name, github_url)
 
     return jsonify({
         "success": True,
@@ -107,20 +81,14 @@ def index():
                      f"Call /routes/repository/clone first.",
         }), 404
 
-    repository_id = _get_or_create_repository(user_id, repository_name, None)
+    repository_id = get_or_create_repository(user_id, repository_name, None)
 
     try:
         index_service.index_repository(repository_path, repository_id)
     except Exception as e:
         return jsonify({"success": False, "error": f"Indexing failed: {str(e)}"}), 500
 
-    conn = get_connection()
-    conn.execute(
-        "UPDATE repositories SET indexed_at = NOW() WHERE id = %s",
-        (repository_id,),
-    )
-    conn.commit()
-    conn.close()
+    mark_repository_indexed(repository_id)
 
     return jsonify({
         "success": True,
@@ -140,20 +108,7 @@ def list_repositories():
     newest first -- powers the "Your Repos" sidebar section.
     """
     user_id = int(get_jwt_identity())
-
-    conn = get_connection()
-
-    rows = conn.execute(
-        """
-        SELECT id, name, source_url, indexed_at
-        FROM repositories
-        WHERE user_id = %s
-        ORDER BY id DESC
-        """,
-        (user_id,),
-    ).fetchall()
-
-    conn.close()
+    rows = list_repositories_for_user(user_id)
 
     return jsonify({
         "success": True,
@@ -162,7 +117,7 @@ def list_repositories():
                 "repository_id": row["id"],
                 "name": row["name"],
                 "source_url": row["source_url"],
-                "indexed_at": row["indexed_at"].isoformat() if row["indexed_at"] else None,
+                "indexed_at": row["indexed_at"],
                 "status": "indexed" if row["indexed_at"] else "cloned, not yet indexed",
             }
             for row in rows

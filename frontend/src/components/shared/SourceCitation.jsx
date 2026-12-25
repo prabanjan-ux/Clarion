@@ -1,51 +1,35 @@
 import { useState } from 'react'
+import { ChevronDown, FileCode2 } from 'lucide-react'
 
-/**
- * One inline footnote-style citation marker. Expands in place into
- * a small code snippet panel -- the signature interaction of the
- * whole app: precise, verifiable citation rather than a generic
- * "Sources" list at the bottom of an answer.
- */
 export default function SourceCitation({ index, source }) {
   const [expanded, setExpanded] = useState(false)
+  const lineRange = source.start_line == null
+    ? 'line unavailable'
+    : `L${source.start_line}${source.end_line && source.end_line !== source.start_line ? `–${source.end_line}` : ''}`
 
   return (
-    <span style={{ display: 'inline' }}>
-      <sup
+    <div className={`citation-item ${expanded ? 'citation-expanded' : ''}`}>
+      <button
+        type="button"
+        className="citation-trigger"
         onClick={() => setExpanded((v) => !v)}
-        style={{
-          color: 'var(--color-signal)',
-          cursor: 'pointer',
-          fontFamily: 'var(--font-mono)',
-          fontWeight: 500,
-          marginLeft: 2,
-        }}
-        title={`${source.file}:${source.start_line}-${source.end_line}`}
+        aria-expanded={expanded}
+        title={`${source.file}:${lineRange}`}
       >
-        [{index}]
-      </sup>
-
+        <span className="citation-number">[{index}]</span>
+        <FileCode2 size={15} />
+        <span className="citation-path mono">{source.file}</span>
+        <span className="citation-lines mono">{lineRange}</span>
+        {source.symbol_name && <span className="citation-symbol">{source.symbol_name}</span>}
+        <ChevronDown size={14} className="citation-chevron" />
+      </button>
       {expanded && (
-        <div
-          className="mono"
-          style={{
-            marginTop: 'var(--space-2)',
-            marginBottom: 'var(--space-2)',
-            padding: 'var(--space-3)',
-            background: 'var(--color-surface-raised)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-sm)',
-            fontSize: 13,
-            lineHeight: 1.5,
-            overflowX: 'auto',
-          }}
-        >
-          <div style={{ color: 'var(--color-text-dim)', marginBottom: 'var(--space-2)' }}>
-            {source.file}:{source.start_line}-{source.end_line}
-            {source.symbol_name ? ` · ${source.symbol_name}` : ''}
-          </div>
+        <div className="citation-detail">
+          <span className="citation-detail-label">SOURCE LOCATION</span>
+          <code>{source.file}:{source.start_line ?? '?'}–{source.end_line ?? '?'}</code>
+          <p>Use this relative path and line range to locate the source in your repository.</p>
         </div>
       )}
-    </span>
+    </div>
   )
 }

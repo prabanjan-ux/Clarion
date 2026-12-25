@@ -4,7 +4,7 @@ auth.py
 
 Registration and login routes.
 """
-import psycopg
+import pymysql
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token
 
@@ -31,8 +31,10 @@ def register():
 
     try:
         user_id = create_user(username, password)
-    except psycopg.errors.UniqueViolation:
-        return jsonify({"success": False, "error": "Username already exists."}), 409
+    except pymysql.err.IntegrityError as e:
+        if e.args and e.args[0] == 1062:
+            return jsonify({"success": False, "error": "Username already exists."}), 409
+        raise
 
     token = create_access_token(identity=str(user_id))
 

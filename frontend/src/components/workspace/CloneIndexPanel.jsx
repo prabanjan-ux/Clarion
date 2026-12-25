@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { ArrowRight, Check, GitBranch, LoaderCircle } from 'lucide-react'
 import { cloneRepo, indexRepo } from '../../api/repository.js'
 import { useAuth } from '../../hooks/useAuth.js'
 
 export default function CloneIndexPanel({ onIndexed }) {
   const { token } = useAuth()
   const [url, setUrl] = useState('')
-  const [status, setStatus] = useState(null) // 'cloning' | 'indexing' | null
+  const [status, setStatus] = useState(null)
   const [error, setError] = useState(null)
   const [repoName, setRepoName] = useState(null)
 
@@ -28,10 +29,11 @@ export default function CloneIndexPanel({ onIndexed }) {
     setStatus('indexing')
     try {
       await indexRepo(repoName, token)
-      setStatus(null)
-      onIndexed(repoName)
+      await onIndexed(repoName)
+      setStatus('complete')
       setUrl('')
       setRepoName(null)
+      window.setTimeout(() => setStatus((current) => current === 'complete' ? null : current), 2600)
     } catch (err) {
       setError(err.message)
       setStatus(null)
@@ -39,45 +41,35 @@ export default function CloneIndexPanel({ onIndexed }) {
   }
 
   return (
-    <form onSubmit={handleClone} style={{ marginBottom: 'var(--space-6)' }}>
-      <label htmlFor="repo-url">Repository URL</label>
-      <input
-        id="repo-url"
-        className="mono"
-        type="text"
-        placeholder="https://github.com/user/repo"
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-      />
-
-      {!repoName ? (
-        <button
-          type="submit"
-          className="btn btn-primary"
-          style={{ width: '100%', justifyContent: 'center', marginTop: 'var(--space-2)' }}
-          disabled={status === 'cloning' || !url.trim()}
-        >
-          {status === 'cloning' ? 'Cloning...' : 'Clone'}
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={handleIndex}
-          className="btn btn-primary"
-          style={{ width: '100%', justifyContent: 'center', marginTop: 'var(--space-2)' }}
-          disabled={status === 'indexing'}
-        >
-          {status === 'indexing'
-            ? 'Indexing... this can take a few minutes for larger repos'
-            : `Index ${repoName}`}
-        </button>
-      )}
-
-      {error && (
-        <div style={{ color: 'var(--color-rust)', fontSize: 13, marginTop: 'var(--space-2)' }}>
-          {error}
+    <section className="add-repo-card">
+      <div className="sidebar-section-title">Add repository</div>
+      <form onSubmit={handleClone} className="clone-form">
+        <label className="sr-only" htmlFor="repo-url">Public GitHub repository URL</label>
+        <div className="clone-input-wrap">
+          <GitBranch size={15} aria-hidden="true" />
+          <input
+            id="repo-url"
+            className="mono"
+            type="text"
+            placeholder="https://github.com/owner/repo"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            disabled={status === 'cloning' || status === 'indexing'}
+          />
         </div>
-      )}
-    </form>
+        {!repoName ? (
+          <button type="submit" className="btn btn-primary clone-action" disabled={status === 'cloning' || !url.trim()}>
+              {status === 'cloning' ? <><LoaderCircle size={15} className="spin" /> Cloning…</> : <>Clone repository <ArrowRight size={15} /></>}
+          </button>
+        ) : (
+          <button type="button" onClick={handleIndex} className="btn btn-primary clone-action" disabled={status === 'indexing'}>
+              {status === 'indexing' ? <><LoaderCircle size={15} className="spin" /> Indexing…</> : <>Index repository <ArrowRight size={15} /></>}
+          </button>
+        )}
+      </form>
+      {status === 'indexing' && <p className="clone-progress" role="status">Indexing may take a few minutes.</p>}
+      {status === 'complete' && <p className="inline-success" role="status"><Check size={14} /> Ready to query.</p>}
+      {error && <p className="inline-error" role="alert">{error}</p>}
+    </section>
   )
 }
