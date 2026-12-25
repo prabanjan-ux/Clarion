@@ -7,9 +7,11 @@ import { listSessions, getSessionHistory, askQuestion } from '../api/chat.js'
 import Sidebar from '../components/workspace/Sidebar.jsx'
 import TopBar from '../components/workspace/TopBar.jsx'
 import ChatWindow from '../components/shared/ChatWindow.jsx'
+import MigrationPanel from '../components/migration/MigrationPanel.jsx'
 
 export default function MainApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [workspaceTool, setWorkspaceTool] = useState('chat')
   const { token, username, logout } = useAuth()
   const navigate = useNavigate()
   const { sessionId } = useParams()
@@ -90,6 +92,7 @@ export default function MainApp() {
   function handleSelectRepo(repo) {
     setActiveRepositoryId(repo.repository_id)
     setActiveRepositoryName(repo.name)
+    setWorkspaceTool('chat')
     setActiveSessionId(null)
     setInitialMessages([])
     setHistoryError(null)
@@ -106,6 +109,7 @@ export default function MainApp() {
     setActiveSessionId(null)
     setInitialMessages([])
     setHistoryError(null)
+    setWorkspaceTool('chat')
     navigate('/app')
   }
 
@@ -168,21 +172,52 @@ export default function MainApp() {
             <section className="conversation-view">
               <div className="conversation-heading">
                 <h1>{activeRepositoryName}</h1>
+                <div className="workspace-tool-switch" role="group" aria-label="Repository tools">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    aria-pressed={workspaceTool === 'chat'}
+                    onClick={() => setWorkspaceTool('chat')}
+                  >
+                    Chat
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    aria-pressed={workspaceTool === 'migration'}
+                    onClick={() => setWorkspaceTool('migration')}
+                  >
+                    Migration
+                  </button>
+                </div>
               </div>
               {historyError && <div className="inline-error history-error" role="alert">{historyError}</div>}
               {historyLoading ? (
                 <div className="workspace-loading history-loading"><LoaderCircle size={18} className="spin" /> Reopening conversation…</div>
-              ) : activeRepository?.status !== 'indexed' ? (
-                <div className="workspace-state-card repo-not-ready glass">
-                  <h2>Index required</h2>
-                  <p>Use the repository panel to index this repository before asking questions.</p>
-                </div>
               ) : (
-                <ChatWindow
-                  onAsk={handleAsk}
-                  initialMessages={initialMessages}
-                  placeholder={`Ask about ${activeRepositoryName}…`}
-                />
+                <>
+                  <div id="repository-chat" className="workspace-tool-panel" hidden={workspaceTool !== 'chat'}>
+                    {activeRepository?.status !== 'indexed' ? (
+                      <div className="workspace-state-card repo-not-ready glass">
+                        <h2>Index required</h2>
+                        <p>Use the repository panel to index this repository before asking questions.</p>
+                      </div>
+                    ) : (
+                      <ChatWindow
+                        onAsk={handleAsk}
+                        initialMessages={initialMessages}
+                        placeholder={`Ask about ${activeRepositoryName}…`}
+                      />
+                    )}
+                  </div>
+                  <div id="repository-migration" className="workspace-tool-panel" hidden={workspaceTool !== 'migration'}>
+                    <MigrationPanel
+                      key={activeRepositoryId}
+                      repository={activeRepositoryName}
+                      token={token}
+                    />
+                  </div>
+                </>
               )}
             </section>
           ) : (

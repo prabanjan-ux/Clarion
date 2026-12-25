@@ -11,6 +11,7 @@ from routes.auth import auth_bp
 from routes.chat import chat_bp
 from routes.repository import repository_bp
 from routes.guest import guest_bp
+from routes.migration import migration_bp
 
 app = Flask(__name__)
 
@@ -46,6 +47,7 @@ app.register_blueprint(auth_bp, url_prefix="/routes/auth")
 app.register_blueprint(chat_bp, url_prefix="/routes")
 app.register_blueprint(repository_bp, url_prefix="/routes/repository")
 app.register_blueprint(guest_bp, url_prefix="/routes/guest")
+app.register_blueprint(migration_bp, url_prefix="/routes/migration")
 
 
 @app.route("/")
