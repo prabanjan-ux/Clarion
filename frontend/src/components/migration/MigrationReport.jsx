@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ChevronDown, Copy, ExternalLink } from 'lucide-react'
 
 function Finding({ finding }) {
   const [expanded, setExpanded] = useState(false)
+  const detailId = useId()
+  const confidence = finding.confidence === 'high'
+    ? 'High'
+    : finding.confidence === 'possible'
+      ? 'Possible'
+      : 'Unverified'
 
   return (
     <div className={`migration-finding ${expanded ? 'is-expanded' : ''}`}>
@@ -11,39 +17,61 @@ function Finding({ finding }) {
         className="migration-finding-trigger"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
+        aria-controls={detailId}
       >
-        <span className="migration-line mono">L{finding.line}</span>
+        <span className="migration-line mono">
+          L{finding.line}{finding.end_line > finding.line ? `–${finding.end_line}` : ''}
+        </span>
         <span className="migration-finding-copy">
           <span className="migration-symbol">{finding.symbol}</span>
           <span>{finding.change}{finding.parameter ? ` · ${finding.parameter}` : ''}</span>
         </span>
+        <span className={`migration-status-label is-${finding.status || 'unverified'}`}>
+          {(finding.status || 'unverified').replaceAll('_', ' ')}
+        </span>
         <span className={`migration-confidence ${finding.confidence === 'high' ? 'is-high' : ''}`}>
-          {finding.confidence === 'high' ? 'High' : 'Possible'}
+          {confidence}
         </span>
         <ChevronDown size={15} className="migration-chevron" aria-hidden="true" />
       </button>
-      {expanded && (
-        <div className="migration-finding-detail">
-          <div className="migration-code-grid">
-            <div className="migration-code-block">
-              <span className="migration-code-label">Current code</span>
-              <pre className="migration-code">{finding.code}</pre>
-            </div>
-            <div className="migration-code-block">
-              <span className="migration-code-label">Suggested replacement (not applied)</span>
-              {finding.replacement_code ? (
-                <pre className="migration-code">{finding.replacement_code}</pre>
-              ) : (
-                <p className="migration-no-replacement">No replacement could be suggested confidently.</p>
-              )}
-            </div>
+      <div className="migration-finding-detail" id={detailId} hidden={!expanded}>
+        {finding.context && finding.context !== finding.code && (
+          <div className="migration-code-block">
+            <span className="migration-code-label">Context</span>
+            <pre className="migration-code">{finding.context}</pre>
           </div>
-          <div className="migration-fix">
-            <span>Why</span>
-            <p>{finding.fix}</p>
+        )}
+        <div className="migration-code-grid">
+          <div className="migration-code-block">
+            <span className="migration-code-label">Current code</span>
+            <pre className="migration-code">{finding.code}</pre>
+          </div>
+          <div className="migration-code-block">
+            <span className="migration-code-label">Suggested replacement (not applied)</span>
+            {finding.replacement_code ? (
+              <pre className="migration-code">{finding.replacement_code}</pre>
+            ) : (
+              <p className="migration-no-replacement">No replacement could be suggested confidently.</p>
+            )}
           </div>
         </div>
-      )}
+        <div className="migration-fix">
+          <span>Why</span>
+          <p>{finding.fix}</p>
+        </div>
+        {finding.evidence?.length > 0 && (
+          <div className="migration-evidence" aria-label="Evidence">
+            {finding.evidence.map((item, index) => (
+              <div className="migration-evidence-item" key={`${item.source}-${index}`}>
+                <a href={item.url} target="_blank" rel="noreferrer">
+                  {item.source} <ExternalLink size={12} aria-hidden="true" />
+                </a>
+                {item.excerpt && <p>{item.excerpt}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -58,6 +86,13 @@ export default function MigrationReport({ report }) {
   }, new Map())
   const affectedLines = new Set(report.findings.map((finding) => `${finding.file}:${finding.line}`)).size
   const affectedFiles = findingsByFile.size
+  const summary = report.summary || {
+    total_usages: report.findings.length,
+    supported: report.findings.filter((finding) => finding.status === 'supported').length,
+    deprecated: report.findings.filter((finding) => finding.status === 'deprecated').length,
+    incompatible: report.findings.filter((finding) => ['removed', 'renamed', 'relocated', 'signature_changed', 'behavior_changed'].includes(finding.status)).length,
+    unverified: report.findings.filter((finding) => !finding.status || finding.status === 'unverified').length,
+  }
 
   async function copyMarkdown() {
     try {
@@ -71,6 +106,11 @@ export default function MigrationReport({ report }) {
   return (
     <section className="migration-report glass" aria-label="Version migration report">
       <div className="migration-report-summary">
+        <span><strong>{summary.total_usages}</strong> API usages</span>
+        <span><strong>{summary.supported}</strong> supported</span>
+        <span><strong>{summary.deprecated}</strong> deprecated</span>
+        <span><strong>{summary.incompatible}</strong> incompatible</span>
+        <span><strong>{summary.unverified}</strong> unverified</span>
         <span><strong>{affectedLines}</strong> affected lines</span>
         <span><strong>{affectedFiles}</strong> affected files</span>
         <span><strong>{report.files_scanned}</strong> files scanned</span>

@@ -1,6 +1,7 @@
 """Fetch the release notes between two versions from the package's GitHub repository."""
 import json
 import re
+from functools import lru_cache
 
 from packaging.version import InvalidVersion, Version
 
@@ -31,6 +32,7 @@ def _result(url: str, text: str, limit: int, incomplete: bool = False) -> dict:
     return {"url": url, "text": text[:limit], "truncated": len(text) > limit, "incomplete": incomplete}
 
 
+@lru_cache(maxsize=64)
 def fetch_changelog(package: str, old: str, new: str, limit: int = 8000) -> dict:
     info = package_info(package, new)["info"]
     links = " ".join([*(info.get("project_urls") or {}).values(), info.get("home_page") or ""])

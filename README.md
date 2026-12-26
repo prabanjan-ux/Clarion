@@ -44,6 +44,7 @@ GitHub URL
 - **Cited answers** — every claim traces to a specific file and line range, shown as inline footnote markers, expandable in place
 - **Persistent conversation history** — sessions are saved per repository; come back days later and continue where you left off, with the model remembering prior turns
 - **Multi-repository support** — clone and index multiple repos under one account, each with its own history
+- **Package migration reports** — compare Python package APIs across PyPI releases, scan cloned source for known usages, and review evidence-linked migration suggestions without changing files
 - **Guest / free-trial mode** — ask up to 5 questions against a public demo repo with no account required
 - **JWT authentication** — register/login, bcrypt password hashing
 
@@ -150,8 +151,11 @@ Visit `http://localhost:5173`.
 | POST | `/routes/chat` | JWT | Ask a question (creates/continues a session) |
 | GET | `/routes/chat/sessions` | JWT | List your past sessions |
 | GET | `/routes/chat/sessions/<id>` | JWT | Read one session's full history |
+| POST | `/routes/migration/report` | JWT | Compare Python package versions and report detected API usages |
 | GET | `/routes/guest/demo-repo` | — | Get the public demo repo + remaining free attempts |
 | POST | `/routes/guest/chat` | — | Ask the demo repo a question (rate-limited) |
+
+Migration reports use the repository's existing local clone, so the repository need not be indexed for chat. The current analyzer statically compares PyPI wheels with Griffe and scans Python files with `ast`; it does not retrieve from Clarion's vector index. Gemini drafts explanations and may suggest a line-local replacement only when it can cite an exact release-note excerpt. Reports are suggestions only and never edit repository files. Packages without inspectable wheels, dynamic calls, and methods whose object type cannot be established may remain unsupported or unverified.
 
 ---
 

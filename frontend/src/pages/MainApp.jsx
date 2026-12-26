@@ -213,7 +213,7 @@ export default function MainApp() {
                   <div id="repository-migration" className="workspace-tool-panel" hidden={workspaceTool !== 'migration'}>
                     <MigrationPanel
                       key={activeRepositoryId}
-                      repository={activeRepositoryName}
+                      repository={activeRepositoryId}
                       token={token}
                     />
                   </div>
