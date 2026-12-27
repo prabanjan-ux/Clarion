@@ -24,13 +24,18 @@ qa_service = RepositoryQAService()
 HISTORY_TURN_LIMIT = 6
 
 
-def _get_or_create_session(user_id: int, repository_id: int, session_id: int | None) -> int:
+def _get_or_create_session(
+    user_id: int,
+    repository_id: int,
+    session_id: int | None,
+    question: str,
+) -> int:
     if session_id is not None:
         existing = get_session(session_id, user_id)
         if existing is not None and existing["repository_id"] == repository_id:
             return existing["id"]
 
-    return create_session(user_id, repository_id)
+    return create_session(user_id, repository_id, title=question)
 
 
 @chat_bp.route("/chat", methods=["POST"])
@@ -80,7 +85,9 @@ def chat():
     try:
         # Resolve/create the session FIRST so its prior turns (if any)
         # can be fetched before generating the new answer.
-        resolved_session_id = _get_or_create_session(user_id, repository_id, session_id)
+        resolved_session_id = _get_or_create_session(
+            user_id, repository_id, session_id, question
+        )
 
         past_turns = list_conversations(resolved_session_id)
 

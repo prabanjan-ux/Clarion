@@ -40,6 +40,12 @@ def _write_json_atomic(path: str, payload) -> None:
 
 
 def create_session(user_id: int, repository_id: int, title: str | None = None) -> int:
+    if title is not None:
+        title = title.strip()
+        if len(title) > 60:
+            title = f"{title[:57].rstrip()}..."
+        title = title or None
+
     with _LOCK:
         data = _load_sessions_unlocked()
         session_id = data["next_id"]
@@ -85,9 +91,13 @@ def list_sessions_for_user(user_id: int) -> list[dict]:
     result = []
     for sess in user_sessions:
         repo = get_repository_by_id(sess["repository_id"])
+        title = sess["title"]
+        if title is None:
+            conversations = list_conversations(sess["id"])
+            title = conversations[0].get("question") if conversations else None
         result.append({
             "session_id": sess["id"],
-            "title": sess["title"],
+            "title": title or "New chat",
             "created_at": sess["created_at"],
             "repository_id": sess["repository_id"],
             "repository_name": repo["name"] if repo else "Unknown",
@@ -106,6 +116,28 @@ def list_conversations(session_id: int) -> list[dict]:
             return []
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
+
+
+def delete_sessions_for_repository(repository_id: int) -> None:
+    with _LOCK:
+        data = _load_sessions_unlocked()
+        deleted_sessions = [
+            session for session in data["sessions"]
+            if session["repository_id"] == repository_id
+        ]
+        if not deleted_sessions:
+            return
+
+        for session in deleted_sessions:
+            path = _conversations_path(session["id"])
+            if os.path.exists(path):
+                os.remove(path)
+
+        data["sessions"] = [
+            session for session in data["sessions"]
+            if session["repository_id"] != repository_id
+        ]
+        _write_json_atomic(_sessions_path(), data)
 
 
 def save_conversation(

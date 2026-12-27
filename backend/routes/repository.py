@@ -4,12 +4,16 @@ import os
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
+from config import STORAGE_BASE_DIR
+from models.chat_session import delete_sessions_for_repository
 from models.repository import (
+    delete_repository_record,
     get_repository_by_user_and_name,
+    get_repository_by_id,
     mark_repository_indexed,
     list_repositories_for_user,
 )
-from services.github_service import clone_path, clone_repository
+from services.github_service import clone_path, clone_repository, _rmtree
 from services.repository_index_service import RepositoryIndexService
 
 repository_bp = Blueprint("repository", __name__)
@@ -121,4 +125,41 @@ def list_repositories():
             }
             for row in rows
         ],
+    }), 200
+
+
+@repository_bp.route("/<int:repository_id>", methods=["DELETE"])
+@jwt_required()
+def delete_repository(repository_id: int):
+    user_id = int(get_jwt_identity())
+    repository = get_repository_by_id(repository_id)
+
+    if repository is None:
+        return jsonify({"success": False, "error": "Repository not found."}), 404
+    if repository.get("is_public"):
+        return jsonify({
+            "success": False,
+            "error": "The public demo repository cannot be deleted.",
+        }), 403
+    if repository["user_id"] != user_id:
+        return jsonify({"success": False, "error": "Repository not found."}), 404
+
+    try:
+        clone_folder = clone_path(user_id, repository_id)
+        index_folder = os.path.join(STORAGE_BASE_DIR, str(repository_id))
+        for folder in (clone_folder, index_folder):
+            if os.path.exists(folder):
+                _rmtree(folder)
+
+        delete_sessions_for_repository(repository_id)
+        delete_repository_record(repository_id)
+    except OSError as error:
+        return jsonify({
+            "success": False,
+            "error": f"Failed to delete repository data: {error}",
+        }), 500
+
+    return jsonify({
+        "success": True,
+        "message": "Repository deleted successfully.",
     }), 200

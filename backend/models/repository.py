@@ -105,3 +105,14 @@ def get_public_repository() -> dict | None:
             if repo.get("is_public"):
                 return dict(repo)
         return None
+
+
+def delete_repository_record(repository_id: int) -> None:
+    with _LOCK:
+        data = _load_unlocked()
+        repositories = [
+            repo for repo in data["repositories"] if repo["id"] != repository_id
+        ]
+        if len(repositories) != len(data["repositories"]):
+            data["repositories"] = repositories
+            _save_unlocked(data)

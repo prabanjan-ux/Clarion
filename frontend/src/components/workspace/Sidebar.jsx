@@ -12,6 +12,7 @@ export default function Sidebar({
   activeSessionId,
   onSelectRepo,
   onSelectSession,
+  onDeleteRepo,
   onIndexed,
   isOpen,
   onClose,
@@ -50,6 +51,7 @@ export default function Sidebar({
           repositories={repositories}
           activeRepositoryId={activeRepositoryId}
           onSelect={onSelectRepo}
+          onDelete={onDeleteRepo}
         />
         <SessionList
           sessions={sessions}

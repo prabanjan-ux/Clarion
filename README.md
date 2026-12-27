@@ -41,9 +41,10 @@ GitHub URL
 - **Real AST parsing** — tree-sitter builds an actual syntax tree per language, so extraction is structural, not pattern-matched
 - **Hybrid retrieval** — dense vector search (NumPy cosine similarity over locally stored embeddings) + keyword search (BM25), fused with Reciprocal Rank Fusion, so exact identifiers and paraphrased questions both find the right code
 - **Cross-encoder reranking** — narrows retrieved candidates down to the most precise matches before they reach the model
-- **Cited answers** — every claim traces to a specific file and line range, shown as inline footnote markers, expandable in place
-- **Persistent conversation history** — sessions are saved per repository; come back days later and continue where you left off, with the model remembering prior turns
-- **Multi-repository support** — clone and index multiple repos under one account, each with its own history
+- **Cited answers** — every claim traces to a specific file and line range; compact source lists start collapsed and each citation can be expanded
+- **Clarion companion** — the brace-shaped mascot reflects searching, cited answers, and request errors, with reduced-motion support
+- **Persistent conversation history** — sessions are saved per repository with question-based titles and recent timestamps; come back later and continue where you left off
+- **Multi-repository support** — clone, index, and delete repositories under one account, along with their indexes and chat history
 - **Package migration reports** — compare Python package APIs across PyPI releases, scan cloned source for known usages, and review evidence-linked migration suggestions without changing files
 - **Guest / free-trial mode** — ask up to 5 questions against a public demo repo with no account required
 - **JWT authentication** — register/login, bcrypt password hashing
@@ -148,6 +149,7 @@ Visit `http://localhost:5173`.
 | POST | `/routes/repository/clone` | JWT | Clone a GitHub repo |
 | POST | `/routes/repository/index` | JWT | Parse, embed, and store a cloned repo |
 | GET | `/routes/repository/list` | JWT | List your repositories |
+| DELETE | `/routes/repository/<id>` | JWT | Delete a repository, its index, and its chats |
 | POST | `/routes/chat` | JWT | Ask a question (creates/continues a session) |
 | GET | `/routes/chat/sessions` | JWT | List your past sessions |
 | GET | `/routes/chat/sessions/<id>` | JWT | Read one session's full history |

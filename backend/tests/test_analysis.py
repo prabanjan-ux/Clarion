@@ -262,7 +262,6 @@ def test_a_reexport_we_cannot_follow_is_not_reported_as_removed():
 def test_unknown_receiver_is_only_reported_when_this_use_could_break(repo, apis):
     path = repo({"a.py": "import acme\ndef f(t):\n    t.add(1)\n    t.append(1)\n    t.copy()\n"})
     assert [u["line"] for u in usages(path, apis) if u["line"] > 1] == [4]
-<<<<<<< HEAD
 
 
 def test_a_note_about_a_special_input_type_ignores_literal_arguments(repo, pypi, notes):
@@ -286,5 +285,3 @@ def test_a_warning_for_special_input_classes_ignores_literal_arguments():
     entry = {"warn": package_diff._function_warnings(tree.body[0])}
     assert deprecations(entry, {"data"}, literal=True) == ([], [])
     assert deprecations(entry, {"data"}, literal=False)[1]
-=======
->>>>>>> origin/migration-upgrade

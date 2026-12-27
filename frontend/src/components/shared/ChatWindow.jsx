@@ -1,15 +1,66 @@
-import { useState, useRef, useEffect } from 'react'
-import { ArrowUp, RotateCw } from 'lucide-react'
+import { useState, useRef, useEffect, useId } from 'react'
+import { ArrowUp, ChevronDown, RotateCw } from 'lucide-react'
+import Companion from './Companion.jsx'
 import SourceCitation from './SourceCitation.jsx'
 import ThinkingIndicator from './ThinkingIndicator.jsx'
 import ReactMarkdown from 'react-markdown'
 
 const EMPTY_MESSAGES = []
 
+function AssistantMessage({ message, isLatest }) {
+  const [sourcesOpen, setSourcesOpen] = useState(false)
+  const [companionState, setCompanionState] = useState(message.companionState || 'idle')
+  const sourcesId = useId()
+
+  useEffect(() => {
+    setSourcesOpen(false)
+    setCompanionState(message.companionState || 'idle')
+  }, [message])
+
+  return (
+    <article className="assistant-message">
+      <div className="assistant-heading">
+        <Companion
+          state={isLatest ? companionState : 'idle'}
+          animate={isLatest}
+          onAnimationEnd={() => setCompanionState('idle')}
+        />
+        <span>Clarion</span>
+      </div>
+      <div className="markdown-answer">
+        <ReactMarkdown>{message.answer}</ReactMarkdown>
+      </div>
+      {message.sources?.length > 0 && (
+        <div className="citation-list">
+          <button
+            type="button"
+            className="citation-toggle"
+            aria-expanded={sourcesOpen}
+            aria-controls={sourcesId}
+            onClick={() => setSourcesOpen((open) => !open)}
+          >
+            Sources ({message.sources.length})
+            <ChevronDown className="sources-chevron" size={14} aria-hidden="true" />
+          </button>
+          <div id={sourcesId} className="citation-rows" hidden={!sourcesOpen} aria-label="Answer sources">
+            {message.sources.map((source, idx) => (
+              <SourceCitation
+                key={`${source.file}-${source.start_line}-${idx}`}
+                index={idx + 1}
+                source={source}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </article>
+  )
+}
+
 export default function ChatWindow({
   onAsk,
   initialMessages = EMPTY_MESSAGES,
-  placeholder = 'Ask a question about this codebase…',
+  placeholder = 'Ask anything about your project…',
   disabled = false,
   disabledMessage = null,
   style = {},
@@ -20,6 +71,10 @@ export default function ChatWindow({
   const [error, setError] = useState(null)
   const inputRef = useRef(null)
   const bottomRef = useRef(null)
+  const latestAssistantIndex = messages.reduce(
+    (latest, message, index) => message.role === 'assistant' ? index : latest,
+    -1
+  )
 
   useEffect(() => {
     setMessages(initialMessages)
@@ -41,10 +96,13 @@ export default function ChatWindow({
 
     try {
       const result = await onAsk(question)
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', answer: result.answer, sources: result.sources || [] },
-      ])
+      const sources = result.sources || []
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        answer: result.answer,
+        sources,
+        companionState: sources.length ? 'cited' : 'nosource',
+      }])
     } catch (err) {
       setError(err.message)
       setInput(question)
@@ -70,29 +128,19 @@ export default function ChatWindow({
                   <p>{msg.question}</p>
                 </article>
               ) : (
-                <article className="assistant-message" key={`${i}-assistant`}>
-                  <div className="assistant-heading">
-                    <span>Clarion</span>
-                  </div>
-                  <div className="markdown-answer">
-                    <ReactMarkdown>{msg.answer}</ReactMarkdown>
-                  </div>
-                  {msg.sources?.length > 0 && (
-                    <div className="citation-list" aria-label="Answer sources">
-                      <span className="citation-heading">Sources <span>{msg.sources.length}</span></span>
-                      {msg.sources.map((source, idx) => (
-                        <SourceCitation key={`${source.file}-${source.start_line}-${idx}`} index={idx + 1} source={source} />
-                      ))}
-                    </div>
-                  )}
-                </article>
+                <AssistantMessage
+                  key={`${i}-assistant-${msg.companionState || 'history'}`}
+                  message={msg}
+                  isLatest={!loading && !error && i === latestAssistantIndex}
+                />
               )
             ))}
           </div>
         )}
-        {loading && <ThinkingIndicator />}
+        {loading && !error && <ThinkingIndicator />}
         {error && (
           <div className="chat-error" role="alert">
+            <Companion state="error" />
             <span>{error}</span>
             <button className="btn btn-ghost" type="button" onClick={() => {
               setError(null)

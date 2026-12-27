@@ -19,3 +19,10 @@ export function indexRepo(repository, token) {
 export function listRepos(token) {
   return request('/routes/repository/list', { token })
 }
+
+export function deleteRepo(repositoryId, token) {
+  return request(`/routes/repository/${repositoryId}`, {
+    method: 'DELETE',
+    token,
+  })
+}

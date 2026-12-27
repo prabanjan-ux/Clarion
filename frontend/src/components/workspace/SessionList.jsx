@@ -1,5 +1,5 @@
 import { MessageSquareText } from 'lucide-react'
-import { formatRelative } from '../../utils/formatDate.js'
+import { formatDateTime, formatRelative } from '../../utils/formatDate.js'
 
 export default function SessionList({ sessions, onSelect, activeSessionId }) {
   return (
@@ -12,22 +12,29 @@ export default function SessionList({ sessions, onSelect, activeSessionId }) {
         <p className="sidebar-empty">Chats appear here.</p>
       ) : (
         <div className="sidebar-list" role="list" aria-label="Recent conversations">
-          {sessions.map((session) => (
-            <button
-              key={session.session_id}
-              type="button"
-              className={`sidebar-row session-row ${activeSessionId === session.session_id ? 'is-active' : ''}`}
-              onClick={() => onSelect(session)}
-              aria-current={activeSessionId === session.session_id ? 'page' : undefined}
-              title={`${session.repository_name} · ${formatRelative(session.created_at)}`}
-            >
-              <MessageSquareText size={15} className="session-icon" />
-              <span className="sidebar-row-copy">
-                <span className="sidebar-row-title">{session.title || session.repository_name}</span>
-                <span className="session-meta">{session.repository_name} <span>·</span> {formatRelative(session.created_at)}</span>
-              </span>
-            </button>
-          ))}
+          {sessions.map((session) => {
+            const relativeTime = formatRelative(session.created_at)
+            const fullDateTime = formatDateTime(session.created_at)
+            return (
+              <button
+                key={session.session_id}
+                type="button"
+                className={`sidebar-row session-row ${activeSessionId === session.session_id ? 'is-active' : ''}`}
+                onClick={() => onSelect(session)}
+                aria-current={activeSessionId === session.session_id ? 'page' : undefined}
+                title={[session.repository_name, fullDateTime].filter(Boolean).join(' · ')}
+              >
+                <MessageSquareText size={15} className="session-icon" />
+                <span className="sidebar-row-copy">
+                  <span className="sidebar-row-title">{session.title || 'New chat'}</span>
+                  <span className="session-meta">
+                    {session.repository_name}
+                    {relativeTime && <> <span>·</span> {relativeTime}</>}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
         </div>
       )}
     </section>

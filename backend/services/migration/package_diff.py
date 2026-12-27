@@ -24,11 +24,7 @@ MAX_WHEEL_BYTES = 50 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 4 * MAX_WHEEL_BYTES
 MAX_WHEEL_FILES = 10000
 MAX_DEPTH = 25
-<<<<<<< HEAD
 INDEX_VERSION = 4
-=======
-INDEX_VERSION = 3
->>>>>>> origin/migration-upgrade
 TEST_PARTS = {"tests", "test", "_tests", "testing_data", "__pycache__"}
 
 
@@ -155,7 +151,6 @@ def _warning_call(call: ast.Call, variables=None) -> dict | None:
     return {"category": name, "message": text[:600], "kind": kind, "line": call.lineno}
 
 
-<<<<<<< HEAD
 def _requires_special_type(test) -> bool:
     """True if the branch only runs for an instance of a non-builtin class."""
     if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
@@ -167,8 +162,6 @@ def _requires_special_type(test) -> bool:
     return bool(names) and all(name[:1].isupper() for name in names)
 
 
-=======
->>>>>>> origin/migration-upgrade
 def _function_warnings(node) -> list[dict]:
     """Deprecation warnings in a body, with the parameters their conditions test."""
     arguments = node.args
@@ -176,17 +169,12 @@ def _function_warnings(node) -> list[dict]:
     parameters -= {"self", "cls"}
     found = []
 
-<<<<<<< HEAD
     def visit(statement, tested, conditional, special=False):
-=======
-    def visit(statement, tested, conditional):
->>>>>>> origin/migration-upgrade
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             return
         if isinstance(statement, ast.Call):
             warning = _warning_call(statement)
             if warning:
-<<<<<<< HEAD
                 warning.update(conditional=conditional, params=sorted(tested), special=special)
                 found.append(warning)
         if isinstance(statement, (ast.If, ast.While)):
@@ -201,19 +189,6 @@ def _function_warnings(node) -> list[dict]:
         conditional = conditional or isinstance(statement, (ast.For, ast.ExceptHandler))
         for child in ast.iter_child_nodes(statement):
             visit(child, tested, conditional, special)
-=======
-                warning.update(conditional=conditional, params=sorted(tested))
-                found.append(warning)
-        if isinstance(statement, (ast.If, ast.While)):
-            names = {n.id for n in ast.walk(statement.test) if isinstance(n, ast.Name)}
-            visit(statement.test, tested, conditional)
-            for child in [*statement.body, *statement.orelse]:
-                visit(child, tested | (names & parameters), True)
-            return
-        conditional = conditional or isinstance(statement, (ast.For, ast.ExceptHandler))
-        for child in ast.iter_child_nodes(statement):
-            visit(child, tested, conditional)
->>>>>>> origin/migration-upgrade
 
     for statement in node.body:
         visit(statement, set(), False)

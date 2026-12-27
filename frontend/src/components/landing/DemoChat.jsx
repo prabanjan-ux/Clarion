@@ -63,7 +63,7 @@ export default function DemoChat() {
         <div className="demo-workbench">
           <ChatWindow
             onAsk={handleAsk}
-            placeholder={`Ask about ${demoRepo}…`}
+            placeholder="Ask anything about your project…"
             disabled={limitReached}
             style={{ minHeight: 460 }}
             disabledMessage={

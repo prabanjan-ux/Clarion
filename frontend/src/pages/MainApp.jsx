@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { CircleHelp, LoaderCircle } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
-import { listRepos } from '../api/repository.js'
+import { deleteRepo, listRepos } from '../api/repository.js'
 import { listSessions, getSessionHistory, askQuestion } from '../api/chat.js'
 import Sidebar from '../components/workspace/Sidebar.jsx'
 import TopBar from '../components/workspace/TopBar.jsx'
@@ -122,6 +122,33 @@ export default function MainApp() {
     }
   }
 
+  async function handleDeleteRepo(repo) {
+    await deleteRepo(repo.repository_id, token)
+
+    const openSessionId = Number(sessionId) || activeSessionId
+    const openSession = sessions.find(
+      (session) => session.session_id === openSessionId
+    )
+    const shouldClearWorkspace = (
+      activeRepositoryId === repo.repository_id ||
+      openSession?.repository_id === repo.repository_id
+    )
+
+    try {
+      await loadSidebarData()
+    } finally {
+      if (shouldClearWorkspace) {
+        setActiveRepositoryId(null)
+        setActiveRepositoryName(null)
+        setActiveSessionId(null)
+        setInitialMessages([])
+        setHistoryError(null)
+        setWorkspaceTool('chat')
+        navigate('/app')
+      }
+    }
+  }
+
   async function handleAsk(question) {
     const result = await askQuestion(
       { repository: activeRepositoryName, question, sessionId: activeSessionId },
@@ -145,6 +172,7 @@ export default function MainApp() {
         activeSessionId={Number(sessionId) || activeSessionId}
         onSelectRepo={handleSelectRepo}
         onSelectSession={handleSelectSession}
+        onDeleteRepo={handleDeleteRepo}
         onIndexed={handleIndexed}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -206,7 +234,7 @@ export default function MainApp() {
                       <ChatWindow
                         onAsk={handleAsk}
                         initialMessages={initialMessages}
-                        placeholder={`Ask about ${activeRepositoryName}…`}
+                        placeholder="Ask anything about your project…"
                       />
                     )}
                   </div>
