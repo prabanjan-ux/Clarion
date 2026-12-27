@@ -1,5 +1,8 @@
 """Decide the status of every usage. Deterministic: no model is involved."""
+<<<<<<< HEAD
 import ast
+=======
+>>>>>>> origin/migration-upgrade
 import hashlib
 import json
 import re
@@ -110,15 +113,22 @@ def _names_parameter(message: str, names: set) -> str | None:
     return None
 
 
+<<<<<<< HEAD
 def deprecations(entry: dict, passed: set, literal: bool = False) -> tuple[list[str], list[str]]:
+=======
+def deprecations(entry: dict, passed: set) -> tuple[list[str], list[str]]:
+>>>>>>> origin/migration-upgrade
     """(deprecations that apply to this call, ones that might)."""
     applies, might = [], []
     for item in entry.get("doc", []):
         if item["param"] is None or item["param"] in passed:
             applies.append(item["message"])
     for warning in entry.get("warn", []):
+<<<<<<< HEAD
         if literal and warning.get("special"):
             continue  # plain literals can never be an instance of that class
+=======
+>>>>>>> origin/migration-upgrade
         named = _names_parameter(warning["message"], passed)
         if not warning["conditional"]:
             (applies if warning["kind"] == "deprecation" else might).append(warning["message"])
@@ -256,12 +266,20 @@ class Classifier:
         if new["k"] == "external" or after["dynamic"]:
             unsure.append("Defined outside the package or dynamically")
 
+<<<<<<< HEAD
         literal = _only_literals(usage)
         applies, might = deprecations(new, passed, literal)
         if comparison is not None and new["k"] == "class":
             member, _ = signatures(self.new, symbol)
             if member is not None and member is not new:
                 more, maybe = deprecations(member, passed, literal)
+=======
+        applies, might = deprecations(new, passed)
+        if comparison is not None and new["k"] == "class":
+            member, _ = signatures(self.new, symbol)
+            if member is not None and member is not new:
+                more, maybe = deprecations(member, passed)
+>>>>>>> origin/migration-upgrade
                 applies, might = applies + more, might + maybe
         if applies:
             ids.extend(self._source_evidence(new, self.target, passed))
@@ -275,7 +293,11 @@ class Classifier:
             if kind == "constructor" and not (usage["args"] or usage["keywords"] or
                                               usage["star_args"] or usage["star_kwargs"]):
                 kind = "bare_constructor"
+<<<<<<< HEAD
             notes = search(self.release["sections"], symbol, kind, passed, literal)
+=======
+            notes = search(self.release["sections"], symbol, kind, passed)
+>>>>>>> origin/migration-upgrade
             if notes:
                 ids.extend(self.evidence.add(n["type"], n["url"], n["version"], n["excerpt"])
                            for n in notes)
@@ -296,6 +318,7 @@ class Classifier:
         return done("supported")
 
 
+<<<<<<< HEAD
 def _only_literals(usage: dict) -> bool:
     """True when every argument is written out as plain constants."""
     values = [*usage["args"], *usage["keywords"].values()]
@@ -309,5 +332,7 @@ def _only_literals(usage: dict) -> bool:
     return True
 
 
+=======
+>>>>>>> origin/migration-upgrade
 def rule_id(symbol: str, status: str, change: str) -> str:
     return "r" + hashlib.sha1(json.dumps([symbol, status, change]).encode()).hexdigest()[:10]

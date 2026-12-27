@@ -299,11 +299,15 @@ def mention_pattern(symbol: str, kind: str) -> re.Pattern | None:
     return re.compile(rf"(?<![\w])(?:{'|'.join(options)})(?![\w])")
 
 
+<<<<<<< HEAD
 SPECIAL_TYPE = re.compile(r"`(?:\w+\.)*([A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+)`")
 
 
 def search(sections: list[dict], symbol: str, kind: str, passed: set[str],
            literal_only: bool = False) -> list[dict]:
+=======
+def search(sections: list[dict], symbol: str, kind: str, passed: set[str]) -> list[dict]:
+>>>>>>> origin/migration-upgrade
     """Breaking-change passages that name `symbol` and can affect this call."""
     pattern = mention_pattern(symbol, kind)
     if pattern is None:
@@ -323,9 +327,12 @@ def search(sections: list[dict], symbol: str, kind: str, passed: set[str],
             named |= set(re.findall(r"(?:argument|keyword|parameter)s?\s+`(\w+)`", block))
             if named and not named & passed:
                 continue
+<<<<<<< HEAD
             # Plain literals cannot contain an instance of a special class the note is about
             if literal_only and set(SPECIAL_TYPE.findall(block)) - set(symbol.split(".")):
                 continue
+=======
+>>>>>>> origin/migration-upgrade
             start = max(0, match.start() - 150)
             found.append({"type": section["type"], "url": section["url"],
                           "version": section["version"], "excerpt": block[start:start + 500]})
