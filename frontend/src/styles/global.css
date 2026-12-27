@@ -957,56 +957,49 @@ textarea::placeholder {
 
 .migration-panel { display: grid; width: min(100%, 940px); gap: var(--space-3); margin-inline: auto; }
 .migration-form,.migration-report { min-width: 0; padding: var(--space-4); border-radius: var(--radius-lg); }
-.migration-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(110px, 0.8fr)) auto; align-items: end; gap: var(--space-3); }
+.migration-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(110px, 0.8fr)) auto; align-items: start; gap: var(--space-3); }
 .migration-field { min-width: 0; }
 .migration-field label { margin-bottom: var(--space-1); font-size: 12px; }
 .migration-field input { min-width: 0; min-height: 42px; padding: 9px 10px; font-size: 12px; }
-.migration-submit { min-height: 42px; padding: 9px 13px; font-size: 12px; white-space: nowrap; }
-.migration-status { min-height: 0; color: var(--color-text-dim); font-size: 12px; }
-.migration-status.is-loading { display: flex; align-items: center; gap: var(--space-2); }
-.migration-report { display: grid; gap: var(--space-4); }
-.migration-report-summary,.migration-report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
-.migration-report-summary { color: var(--color-text-dim); font-size: 12px; }
-.migration-report-summary strong { color: var(--color-text); font-weight: 600; }
-.migration-report-actions { padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }
+.migration-field input[aria-invalid='true'] { border-color: var(--color-rust); }
+.migration-field-error { margin: var(--space-1) 0 0; color: var(--color-rust); font-size: 11px; }
+.migration-submit { min-height: 42px; margin-top: 22px; padding: 9px 13px; font-size: 12px; white-space: nowrap; }
+.migration-status { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-dim); font-size: 12px; }
+.migration-status:empty { display: none; }
+.migration-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.migration-report { display: grid; gap: var(--space-3); }
+.migration-headline { margin: 0; color: var(--color-text-dim); font-size: 13px; }
+.migration-headline strong { color: var(--color-text); font-size: 20px; font-weight: 600; }
+.migration-filters { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.migration-filters button { padding: 5px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: transparent; color: var(--color-text-dim); font: inherit; font-size: 11px; cursor: pointer; }
+.migration-filters button[aria-pressed='true'] { border-color: var(--color-teal); color: var(--color-text); }
+.migration-filters button:disabled { cursor: default; opacity: 0.45; }
+.migration-report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .migration-report-actions .btn { min-height: 36px; padding: 7px 10px; font-size: 11px; }
-.migration-changelog-link { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 11px; }
+.migration-file-filter { display: flex; min-width: 0; align-items: center; gap: var(--space-2); margin: 0; font-size: 11px; }
+.migration-file-filter select { max-width: min(320px, 60vw); padding: 6px 8px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface-solid); color: var(--color-text); font: inherit; }
 .migration-copy-status { color: var(--color-moss); font-size: 11px; }
 .migration-empty { margin: 0; color: var(--color-text-dim); font-size: 12px; }
-.migration-file-list { display: grid; gap: var(--space-3); }
-.migration-file { min-width: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-.migration-file-path { margin: 0 0 var(--space-2); color: var(--color-text); font-size: 11px; font-weight: 500; overflow-wrap: anywhere; }
-.migration-findings { display: grid; }
-.migration-finding { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-.migration-finding + .migration-finding { margin-top: var(--space-1); }
-.migration-finding-trigger { display: flex; width: 100%; min-width: 0; min-height: 42px; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 8px 10px; border: 0; border-radius: inherit; background: transparent; color: var(--color-text-dim); cursor: pointer; text-align: left; }
-.migration-finding-trigger:hover { background: rgba(255, 255, 255, 0.035); }
-.migration-line { flex: 0 0 auto; color: var(--color-teal); font-size: 11px; }
-.migration-finding-copy { display: grid; min-width: 0; flex: 1 1 140px; gap: 2px; font-size: 11px; overflow-wrap: anywhere; }
-.migration-symbol { color: var(--color-text); }
-.migration-confidence { flex: 0 0 auto; color: var(--color-text-subtle); font-size: 10px; }
-.migration-confidence.is-high { color: var(--color-signal); }
-.migration-status-label { flex: 0 0 auto; color: var(--color-text-subtle); font-size: 10px; text-transform: capitalize; }
-.migration-status-label.is-supported { color: var(--color-moss); }
-.migration-status-label.is-deprecated { color: var(--color-signal); }
-.migration-status-label.is-removed,.migration-status-label.is-renamed,.migration-status-label.is-relocated,.migration-status-label.is-signature_changed,.migration-status-label.is-behavior_changed { color: var(--color-rust); }
-.migration-chevron { flex: 0 0 auto; color: var(--color-text-subtle); transition: transform 150ms ease; }
-.migration-finding.is-expanded .migration-chevron { transform: rotate(180deg); }
-.migration-finding-detail { display: grid; gap: var(--space-3); padding: var(--space-3); border-top: 1px solid var(--color-border); }
-.migration-finding-detail[hidden] { display: none; }
-.migration-code-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.migration-code-block { display: grid; min-width: 0; align-content: start; gap: var(--space-1); }
-.migration-code-label { color: var(--color-text-subtle); font-size: 10px; }
-.migration-code { display: block; width: 100%; min-width: 0; max-width: 100%; margin: 0; padding: var(--space-2); overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-code); color: var(--color-text); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.migration-no-replacement { margin: 0; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text-dim); font-size: 11px; }
-.migration-fix > span { color: var(--color-text-subtle); font-size: 10px; }
-.migration-fix p { margin: var(--space-1) 0 0; color: var(--color-text-dim); font-size: 12px; overflow-wrap: anywhere; }
-.migration-evidence { display: grid; gap: var(--space-2); font-size: 11px; }
-.migration-evidence-item { display: grid; justify-items: start; gap: var(--space-1); }
+.migration-finding { display: grid; min-width: 0; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.migration-finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.migration-change { display: grid; min-width: 0; gap: var(--space-1); }
+.migration-code.is-fix { border-color: var(--color-moss); }
+.migration-status-label { color: var(--color-text-subtle); font-size: 10px; }
+.migration-evidence { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; font-size: 11px; }
 .migration-evidence a { display: inline-flex; align-items: center; gap: var(--space-1); }
-.migration-evidence p { margin: 0; color: var(--color-text-dim); overflow-wrap: anywhere; }
-.migration-notes h3 { margin: 0 0 var(--space-2); font-size: 13px; font-weight: 500; letter-spacing: -0.02em; }
-.migration-notes ul,.migration-warnings ul { display: grid; gap: var(--space-2); margin: 0; padding-left: 20px; color: var(--color-text-dim); font-size: 11px; overflow-wrap: anywhere; }
+.migration-supported > .migration-finding { margin-top: var(--space-2); }
+.migration-warnings summary { cursor: pointer; font-size: 11px; }
+.migration-symbol { min-width: 0; flex: 1 1 160px; color: var(--color-text); font-size: 12px; overflow-wrap: anywhere; }
+.migration-status-label.is-supported { color: var(--color-moss); }
+.migration-status-label.is-deprecated,.migration-status-label.is-behavior_changed { color: var(--color-signal); }
+.migration-status-label.is-removed,.migration-status-label.is-renamed_or_relocated,.migration-status-label.is-signature_changed { color: var(--color-rust); }
+.migration-review { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-signal); font-size: 10px; }
+.migration-text { margin: 0; color: var(--color-text-dim); font-size: 12px; overflow-wrap: anywhere; }
+.migration-code-block { display: grid; min-width: 0; align-content: start; gap: var(--space-1); }
+.migration-code-label { color: var(--color-text-subtle); font-size: 10px; overflow-wrap: anywhere; }
+.migration-code { display: block; width: 100%; min-width: 0; max-width: 100%; margin: 0; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-code); color: var(--color-text); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.migration-supported > summary { color: var(--color-moss); cursor: pointer; font-size: 12px; }
+.migration-warnings ul { display: grid; gap: var(--space-2); margin: 0; padding-left: 20px; color: var(--color-text-dim); font-size: 11px; overflow-wrap: anywhere; }
 .migration-warnings { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 
 /* Chat */
@@ -1183,10 +1176,8 @@ textarea::placeholder {
   .workspace-overview { margin-top: 5vh; }
   .conversation-heading { align-items: flex-start; flex-direction: column; }
   .migration-fields { grid-template-columns: 1fr; }
-  .migration-code-grid { grid-template-columns: 1fr; }
-  .migration-submit { width: 100%; }
+  .migration-submit { width: 100%; margin-top: 0; }
   .migration-form,.migration-report { padding: var(--space-3); }
-  .migration-report-summary { gap: var(--space-2) var(--space-4); }
   .conversation-view { min-height: 510px; }
   .conversation-heading { padding-bottom: 14px; }
   .chat-shell { min-height: 440px; }

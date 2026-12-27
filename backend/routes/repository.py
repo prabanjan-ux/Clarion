@@ -4,13 +4,12 @@ import os
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from config import CLONE_BASE_DIR
 from models.repository import (
-    get_or_create_repository,
+    get_repository_by_user_and_name,
     mark_repository_indexed,
     list_repositories_for_user,
 )
-from services.github_service import clone_repository
+from services.github_service import clone_path, clone_repository
 from services.repository_index_service import RepositoryIndexService
 
 repository_bp = Blueprint("repository", __name__)
@@ -35,13 +34,12 @@ def clone():
     if not github_url.startswith("https://github.com/"):
         return jsonify({"success": False, "error": "Invalid GitHub URL."}), 400
 
-    success, result = clone_repository(github_url)
+    success, result, repository_id = clone_repository(github_url, user_id)
 
     if not success:
         return jsonify({"success": False, "error": result}), 500
 
     repository_name = result
-    repository_id = get_or_create_repository(user_id, repository_name, github_url)
 
     return jsonify({
         "success": True,
@@ -72,16 +70,17 @@ def index():
             "error": "Field 'repository' is required and must be a string.",
         }), 400
 
-    repository_path = os.path.join(CLONE_BASE_DIR, repository_name)
+    record = get_repository_by_user_and_name(user_id, repository_name)
+    repository_path = clone_path(user_id, record["id"]) if record else None
 
-    if not os.path.isdir(repository_path):
+    if not repository_path or not os.path.isdir(repository_path):
         return jsonify({
             "success": False,
             "error": f"Repository '{repository_name}' has not been cloned yet. "
                      f"Call /routes/repository/clone first.",
         }), 404
 
-    repository_id = get_or_create_repository(user_id, repository_name, None)
+    repository_id = record["id"]
 
     try:
         index_service.index_repository(repository_path, repository_id)

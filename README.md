@@ -151,11 +151,53 @@ Visit `http://localhost:5173`.
 | POST | `/routes/chat` | JWT | Ask a question (creates/continues a session) |
 | GET | `/routes/chat/sessions` | JWT | List your past sessions |
 | GET | `/routes/chat/sessions/<id>` | JWT | Read one session's full history |
-| POST | `/routes/migration/report` | JWT | Compare Python package versions and report detected API usages |
+| POST | `/routes/migration/reports` | JWT | Queue a package migration report (returns `202` and a `report_id`) |
+| GET | `/routes/migration/reports/<report_id>` | JWT, owner | Poll a report's stage and result |
 | GET | `/routes/guest/demo-repo` | — | Get the public demo repo + remaining free attempts |
 | POST | `/routes/guest/chat` | — | Ask the demo repo a question (rate-limited) |
 
-Migration reports use the repository's existing local clone, so the repository need not be indexed for chat. The current analyzer statically compares PyPI wheels with Griffe and scans Python files with `ast`; it does not retrieve from Clarion's vector index. Gemini drafts explanations and may suggest a line-local replacement only when it can cite an exact release-note excerpt. Reports are suggestions only and never edit repository files. Packages without inspectable wheels, dynamic calls, and methods whose object type cannot be established may remain unsupported or unverified.
+## Package migration reports
+
+Pick a cloned repository, a PyPI package, the version you use and the version you want. Clarion lists every usage of the package in your Python files and says which ones the upgrade affects. It never imports or runs the package or your code, and never edits your files.
+
+```bash
+curl -X POST http://localhost:5000/routes/migration/reports \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"repository_id": 12, "package": "pandas", "current_version": "1.5.3", "target_version": "2.2.0"}'
+```
+
+**How it works**
+
+1. Both wheels are downloaded from PyPI and indexed with `ast` (and `.pyi` stubs).
+2. Every `.py` file in the clone is walked in scope order to find usages and infer receiver types. Files `ast` cannot parse fall back to tree-sitter and are marked `unverified`.
+3. Release notes are read from GitHub Releases and the repository's changelog / what's-new files.
+4. Code decides each status: `supported`, `deprecated`, `removed`, `renamed_or_relocated`, `signature_changed`, `behavior_changed` or `unverified`.
+5. Gemini only explains findings and drafts code. A draft is shown only if it parses in place and the APIs it uses exist in the target version.
+
+`supported` needs positive evidence, including readable notes for every release in the range. Otherwise a usage is `unverified`.
+
+**Settings** (`backend/.env`): set `GITHUB_TOKEN`. Without it GitHub allows 60 requests an hour, notes go unread and many usages stay `unverified`. See `.env.example` for `GEMINI_MIGRATION_MODEL`, `GEMINI_MAX_CALLS` and `MIGRATION_MAX_JOBS_PER_USER`.
+
+**Upgrading from an earlier version:** clones now live in `CLONE_BASE_DIR/<user_id>/<repository_id>`. Clone each repository again before indexing it or running a report. Existing chat indexes keep working.
+
+**Tests**
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+pytest                                      # no network or API key needed
+RUN_NETWORK_TESTS=1 pytest -m network -s    # real pandas, prints time and peak memory
+python tests/smoke_packages.py              # Flask, Pydantic, NumPy; lists what was missed
+```
+
+**Known limits**
+
+- Python only, one direct dependency at a time. Changes are suggested, never applied.
+- Dynamic attributes, compiled code without stubs, and members inherited from another library cannot be verified.
+- A method call on a value of unknown type is reported only when that use could break, and always as `unverified`.
+- Behaviour changes are found by matching release-note passages that name the API, so some are missed and some are over-reported.
+- Every release between the two versions counts, including later patches on an older branch.
+- Jobs run inside the Flask process (one process assumed). A restart fails running jobs.
 
 ---
 

@@ -1,14 +1,18 @@
 import request from './client.js'
 
-export function generateMigrationReport(repositoryId, packageName, currentVersion, targetVersion, token) {
-  return request('/routes/migration/report', {
+export function createMigrationReport(repositoryId, packageName, currentVersion, targetVersion, token) {
+  return request('/routes/migration/reports', {
     method: 'POST',
     token,
     body: {
-      repository: repositoryId,
+      repository_id: repositoryId,
       package: packageName,
       current_version: currentVersion,
       target_version: targetVersion,
     },
   })
+}
+
+export function getMigrationReport(reportId, token) {
+  return request(`/routes/migration/reports/${encodeURIComponent(reportId)}`, { token })
 }
