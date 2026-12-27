@@ -1,98 +1,61 @@
+"""Package version migration reports, built in the background."""
+import logging
 import os
-import re
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
-from packaging.utils import canonicalize_name
-from packaging.version import InvalidVersion, Version
+from pydantic import ValidationError
 
-from config import CLONE_BASE_DIR
-from models.repository import get_repository_by_id, get_repository_by_user_and_name
+from models.repository import get_repository_by_id
+from services.github_service import clone_path
+from services.migration import jobs
+from services.migration.errors import MigrationError
+from services.migration.package_diff import validate_request
 from services.migration.report_builder import build_report
+from services.migration.schemas import QueuedResponse, ReportRequest, ReportResponse
 
 migration_bp = Blueprint("migration", __name__)
-
-FIELDS = ("repository", "package", "current_version", "target_version")
-PACKAGE_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?")
-SAFE_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+!-]{0,99}")
+log = logging.getLogger(__name__)
 
 
-def _repository_record(value, user_id: int) -> dict | None:
-    if isinstance(value, int) and not isinstance(value, bool):
-        repository = get_repository_by_id(value)
-        return repository if repository and repository["user_id"] == user_id else None
-    if not isinstance(value, str):
-        return None
-    if value.isdecimal():
-        repository = get_repository_by_id(int(value))
-        if repository:
-            return repository if repository["user_id"] == user_id else None
-    return get_repository_by_user_and_name(user_id, value)
+def _error(message: str, status: int):
+    return jsonify({"success": False, "error": message}), status
 
 
-def _validated_versions(current: str, target: str) -> tuple[str, str]:
-    if not SAFE_VERSION.fullmatch(current) or not SAFE_VERSION.fullmatch(target):
-        raise ValueError("Enter valid current and target package versions.")
-    try:
-        current_version = Version(current)
-        target_version = Version(target)
-    except InvalidVersion as error:
-        raise ValueError("Enter valid PEP 440 package versions.") from error
-    if target_version <= current_version:
-        raise ValueError("Target version must be newer than the current version.")
-    return str(current_version), str(target_version)
-
-
-@migration_bp.route("/report", methods=["POST"])
+@migration_bp.route("/reports", methods=["POST"])
 @jwt_required()
-def report():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"success": False, "error": "JSON body is required."}), 400
-    repository_value = data.get("repository")
-    package_value = data.get("package")
-    current_value = data.get("current_version")
-    target_value = data.get("target_version")
-    if not (
-        isinstance(repository_value, (str, int))
-        and not isinstance(repository_value, bool)
-        and isinstance(package_value, str)
-        and PACKAGE_NAME.fullmatch(package_value)
-        and isinstance(current_value, str)
-        and isinstance(target_value, str)
-    ):
-        return jsonify({"success": False, "error": f"Required fields: {', '.join(FIELDS)}."}), 400
-
+def create_report():
+    try:
+        body = ReportRequest.model_validate(request.get_json(silent=True))
+    except ValidationError as error:
+        fields = sorted({str(e["loc"][0]) for e in error.errors() if e["loc"]})
+        return _error("Invalid or missing fields: " + (", ".join(fields) or "JSON body"), 400)
     user_id = int(get_jwt_identity())
-    repository = _repository_record(repository_value, user_id)
-    if not repository or not re.fullmatch(r"[A-Za-z0-9_-]+", repository["name"]):
-        return jsonify({"success": False, "error": "Repository not found. Clone it first."}), 404
-
+    repository = get_repository_by_id(body.repository_id)
+    if not repository or repository["user_id"] != user_id:
+        return _error("Repository not found.", 404)
+    path = clone_path(user_id, repository["id"])
+    if not os.path.isdir(path) or os.path.islink(path):
+        return _error("Repository files are unavailable. Clone it again.", 404)
     try:
-        current, target = _validated_versions(current_value, target_value)
-    except ValueError as error:
-        return jsonify({"success": False, "error": str(error)}), 400
-
-    package = canonicalize_name(package_value)
-    base_path = os.path.realpath(CLONE_BASE_DIR)
-    path = os.path.realpath(os.path.join(base_path, repository["name"]))
-    if (
-        os.path.islink(os.path.join(base_path, repository["name"]))
-        or os.path.commonpath((base_path, path)) != base_path
-        or not os.path.isdir(path)
-    ):
-        return jsonify({"success": False, "error": "Repository files are unavailable. Clone it first."}), 404
-
-    try:
-        report_data = build_report(path, package, current, target)
-        return jsonify({
-            "success": True,
-            "repository": repository["name"],
-            "repository_id": repository["id"],
-            **report_data,
-        }), 200
-    except ValueError as error:
-        return jsonify({"success": False, "error": str(error)}), 400
+        package, current, target = validate_request(
+            body.package, body.current_version, body.target_version)
+        meta = {"package": package, "current_version": current, "target_version": target}
+        report_id = jobs.submit(user_id, meta, lambda progress: build_report(
+            path, package, current, target, progress=progress))
+    except MigrationError as error:
+        return _error(str(error), error.status)
     except Exception:
-        current_app.logger.exception("Migration report failed")
-        return jsonify({"success": False, "error": "Could not build the report. Check the package and versions."}), 502
+        log.exception("Could not queue a migration report")
+        return _error("Could not reach the package index. Try again.", 502)
+    return jsonify(QueuedResponse(report_id=report_id).model_dump()), 202
+
+
+@migration_bp.route("/reports/<report_id>", methods=["GET"])
+@jwt_required()
+def get_report(report_id):
+    state = jobs.load(report_id, int(get_jwt_identity()))
+    if state is None:
+        return _error("Report not found.", 404)
+    state.pop("user_id", None)
+    return jsonify(ReportResponse.model_validate(state).model_dump()), 200

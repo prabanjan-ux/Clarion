@@ -42,3 +42,11 @@ JWT_ACCESS_TOKEN_EXPIRES_DAYS = int(
 )
 
 GUEST_QUESTION_LIMIT = int(os.environ.get("GUEST_QUESTION_LIMIT", "5"))
+
+# --- Migration reports ---
+
+GEMINI_MIGRATION_MODEL = os.environ.get("GEMINI_MIGRATION_MODEL", "gemini-3.5-flash-lite")
+
+GEMINI_MAX_CALLS = int(os.environ.get("GEMINI_MAX_CALLS", "8"))
+
+MIGRATION_MAX_JOBS_PER_USER = int(os.environ.get("MIGRATION_MAX_JOBS_PER_USER", "2"))

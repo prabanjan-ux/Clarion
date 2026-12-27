@@ -43,6 +43,9 @@ def get_or_create_repository(user_id: int, name: str, source_url: str | None) ->
         data = _load_unlocked()
         for repo in data["repositories"]:
             if repo["user_id"] == user_id and repo["name"] == name:
+                if source_url and repo.get("source_url") != source_url:
+                    repo["source_url"] = source_url
+                    _save_unlocked(data)
                 return repo["id"]
 
         repo_id = data["next_id"]
